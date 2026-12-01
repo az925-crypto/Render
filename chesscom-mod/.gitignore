@@ -1,0 +1,5 @@
+build/
+dist/
+patcher/classes.dex
+__pycache__/
+*.pyc

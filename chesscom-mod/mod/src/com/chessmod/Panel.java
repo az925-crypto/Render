@@ -1,0 +1,163 @@
+package com.chessmod;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * The in-app panel: a small card added to the activity's own decor view, so it
+ * lives inside chess.com's window instead of a SYSTEM_ALERT_WINDOW overlay.
+ */
+final class Panel {
+
+    private final LinearLayout root;
+    private final TextView status;
+    private final TextView[] rows = new TextView[3];
+    private final LinearLayout body;
+    private final float density;
+
+    private ViewGroup attachedTo;
+    private boolean collapsed;
+
+    Panel(Activity activity) {
+        density = activity.getResources().getDisplayMetrics().density;
+
+        root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(10), dp(7), dp(10), dp(9));
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.argb(238, 14, 18, 22));
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(1), Color.argb(70, 255, 255, 255));
+        root.setBackground(background);
+        root.setElevation(dp(8));
+
+        TextView header = new TextView(activity);
+        header.setText("\u265e  Engine");
+        header.setTextColor(Color.argb(235, 255, 255, 255));
+        header.setTextSize(12);
+        header.setTypeface(null, 1);
+        header.setPadding(0, dp(2), 0, dp(4));
+        header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        root.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        status = new TextView(activity);
+        status.setTextColor(Color.argb(190, 255, 255, 255));
+        status.setTextSize(10);
+        status.setText("menunggu posisi");
+        root.addView(status, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(0, dp(4), 0, 0);
+        for (int i = 0; i < rows.length; i++) {
+            TextView row = new TextView(activity);
+            row.setText("—");
+            row.setTextColor(Color.argb(240, 232, 234, 237));
+            row.setTextSize(12);
+            row.setTypeface(android.graphics.Typeface.MONOSPACE);
+            row.setPadding(0, dp(3), 0, dp(3));
+            rows[i] = row;
+            body.addView(row, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        root.addView(body, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        header.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private int startLeft, startTop;
+            private boolean dragging;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) root.getLayoutParams();
+                if (lp == null) return false;
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getRawX();
+                        downY = event.getRawY();
+                        startLeft = lp.leftMargin;
+                        startTop = lp.topMargin;
+                        dragging = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = (int) (event.getRawX() - downX);
+                        int dy = (int) (event.getRawY() - downY);
+                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) dragging = true;
+                        if (dragging) {
+                            lp.leftMargin = Math.max(0, startLeft + dx);
+                            lp.topMargin = Math.max(0, startTop + dy);
+                            root.setLayoutParams(lp);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!dragging) toggle();
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+    }
+
+    private void toggle() {
+        collapsed = !collapsed;
+        body.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        status.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+    }
+
+    void attach(ViewGroup decor) {
+        if (attachedTo == decor && root.getParent() == decor) return;
+        detach();
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(212), ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.leftMargin = dp(8);
+        lp.topMargin = dp(64);
+        decor.addView(root, lp);
+        attachedTo = decor;
+        L.i("panel attached");
+    }
+
+    void detach() {
+        if (attachedTo != null && root.getParent() == attachedTo) {
+            attachedTo.removeView(root);
+        }
+        attachedTo = null;
+    }
+
+    void setStatus(String text) {
+        if (status.getText().toString().equals(text)) return;
+        status.setText(text);
+    }
+
+    void setLines(String[] lines, String note) {
+        int shown = 0;
+        for (int i = 0; i < rows.length; i++) {
+            String value = lines != null && i < lines.length ? lines[i] : null;
+            if (value == null) {
+                rows[i].setVisibility(View.GONE);
+                rows[i].setText("—");
+            } else {
+                rows[i].setVisibility(View.VISIBLE);
+                rows[i].setText(value);
+                shown++;
+            }
+        }
+        if (shown == 0 && note != null) setStatus(note);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * density);
+    }
+}
