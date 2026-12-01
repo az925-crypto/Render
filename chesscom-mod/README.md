@@ -32,11 +32,13 @@ decompiled or rebuilt.
   MultiPV lines as arrows (1–5, chosen in the panel), labelled `#1`..`#5` at
   the tip. Colour compares each line with the engine's best move: blue = best,
   green = as good, grey = playable, red = a mistake.
-- The Graphite Dark panel has a White/Black switch, a 2dp WDL eval bar,
-  tap-to-filter rows, a settings drawer (arrow count, engine time/depth/threads/
-  hash, solid/glass background, hide, credits), a minimize button that shrinks
-  it to a header capsule, and a hide button that leaves only a small translucent
-  bubble. Tap the bubble to restore the panel; the arrows hide with it.
+- The Ink Matrix + Glass panel has a White/Black switch, a 6dp vertical WDL rim
+  on the left edge, tap-to-filter rows with a dim PV continuation, a settings
+  drawer (arrow count and background up front; time/depth/threads/hash folded
+  under "Lanjutan"), a minimize button that shrinks it to a header capsule, and
+  a hide button that leaves only a small translucent bubble. The whole card is
+  draggable and remembers its position; tap the bubble to restore the panel and
+  the arrows.
 - Depth and time are sent together (`go depth N movetime T`), so a deep search
   can be capped without lowering the depth setting. Info lines stream into the
   panel every 250 ms while Stockfish is still thinking; a finished position is
@@ -152,13 +154,14 @@ The slider button in the header opens the drawer:
 | Thread CPU | 1, 2, 4 | Stockfish thread count |
 | Memori hash | 16, 64, 128 MB | Transposition table size |
 
-Depth and time combine: depth 24 + 3 s means "search as deep as possible, but
-stop after 3 seconds"; depth 24 + Bebas keeps the full depth-24 search. Auto +
-Bebas is a 0.9 s search; Auto + a time cap uses exactly that movetime. Values
-live in the `chessmod` preferences and apply on the next search. The
-drawer also switches the background between solid and glass, and
-"Sembunyikan panel" turns the whole card into a 40dp bubble at 62% opacity;
-tap the bubble to bring the panel and its arrows back.
+Depth, time, threads and hash live under the "Lanjutan" fold; arrow count and
+background stay visible. Depth and time combine: depth 24 + 3 s means "search as
+deep as possible, but stop after 3 seconds"; depth 24 + Bebas keeps the full
+depth-24 search. Auto + Bebas is a 0.9 s search; Auto + a time cap uses exactly
+that movetime. Values live in the `chessmod` preferences and apply on the next
+search. The drawer also switches the background between solid and glass (glass
+is the default), and "Sembunyikan panel" turns the whole card into a 40dp bubble
+at 76% opacity; tap the bubble to bring the panel and its arrows back.
 
 ## Limitations
 

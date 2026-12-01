@@ -246,8 +246,8 @@ final class ArrowView extends View {
 
         float badgeWidth = dp(22);
         float badgeHeight = dp(16);
-        float cx = toX + ux * (headLength + dp(8));
-        float cy = toY + uy * (headLength + dp(8));
+        float cx = toX - ux * (headLength * 0.45f);
+        float cy = toY - uy * (headLength * 0.45f);
         cx = Math.max(badgeWidth / 2f + 2f, Math.min(width - badgeWidth / 2f - 2f, cx));
         cy = Math.max(badgeHeight / 2f + 2f, Math.min(height - badgeHeight / 2f - 2f, cy));
 
@@ -282,7 +282,7 @@ final class ArrowView extends View {
     }
 
     private int colorFor(int rank) {
-        return ArrowColor.forRank(rank, scores[0] - scores[rank]);
+        return ArrowColor.forRank(rank, Math.abs(scores[0] - scores[rank]));
     }
 
     private static int withAlpha(int color, int alpha) {

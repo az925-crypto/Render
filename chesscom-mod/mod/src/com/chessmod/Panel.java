@@ -1,5 +1,6 @@
 package com.chessmod;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -9,8 +10,15 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.Spannable;
+import android.text.SpannableString;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.view.Gravity;
+import android.view.animation.PathInterpolator;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -58,6 +66,8 @@ final class Panel {
     private static final String KEY_THREADS = "engine_threads";
     private static final String KEY_HASH = "engine_hash";
     private static final String KEY_TIME = "engine_time";
+    private static final String KEY_POS_X = "panel_x";
+    private static final String KEY_POS_Y = "panel_y";
 
     private static final int[] DEPTHS = {0, 12, 16, 20, 24};
     private static final String[] DEPTH_LABELS = {"Auto", "12", "16", "20", "24"};
@@ -66,23 +76,28 @@ final class Panel {
     private static final int[] TIMES = {0, 1000, 2000, 3000, 5000};
     private static final String[] TIME_LABELS = {"Bebas", "1s", "2s", "3s", "5s"};
 
-    private static final int C_PANEL = 0xFF141415;
-    private static final int C_PANEL_GLASS = 0xDB141415;
-    private static final int C_DRAWER = 0xFF121213;
-    private static final int C_CARD = 0xFF19191B;
-    private static final int C_ACTIVE = 0xFF232325;
-    private static final int C_SWITCH = 0xFF0F0F10;
-    private static final int C_BORDER = 0x17EDEDED;
-    private static final int C_BORDER_OUTER = 0x29EDEDED;
-    private static final int C_TEXT = 0xFFEDEDED;
-    private static final int C_SECOND = 0xFFA1A1A6;
-    private static final int C_MUTED = 0xFF85858B;
+    private static final int C_PANEL = 0xFF0C0F16;
+    private static final int C_PANEL_GLASS = 0xC20C0F16;
+    private static final int C_DRAWER = 0xFF090B11;
+    private static final int C_DRAWER_GLASS = 0xB8090B11;
+    private static final int C_CARD = 0xFF131823;
+    private static final int C_ACTIVE = 0xFF1A2130;
+    private static final int C_SWITCH = 0xFF07090E;
+    private static final int C_BORDER = 0x1AEEF0F5;
+    private static final int C_BORDER_OUTER = 0x33EEF0F5;
+    private static final int C_CHIP_ACTIVE = 0xFF1E293B;
+    private static final int C_CHIP_BORDER_ACTIVE = 0x55EEF0F5;
+    private static final int C_CHIP_BORDER_ACCENT = 0x8C38BDF8;
+    private static final int C_TEXT = 0xFFEEF0F5;
+    private static final int C_SECOND = 0xFFA3A9B8;
+    private static final int C_MUTED = 0xFF7A8296;
     private static final int C_ACCENT = 0xFF38BDF8;
     private static final int C_POS = 0xFF4CC38A;
-    private static final int C_TRACK = 0xFF2C2C30;
-    private static final int C_ON_LIGHT = 0xFF0F0F10;
-    private static final int C_BADGE_BEST = 0x2938BDF8;
-    private static final int C_BADGE_REST = 0x10EDEDED;
+    private static final int C_TRACK = 0xFF1B2232;
+    private static final int C_ON_LIGHT = 0xFF07090E;
+    private static final int C_BADGE_BEST = 0x2E38BDF8;
+    private static final int C_BADGE_REST = 0x14EEF0F5;
+    private static final int C_ROW_BAR = 0x1E38BDF8;
 
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface MONO = Typeface.MONOSPACE;
@@ -91,6 +106,7 @@ final class Panel {
     private final SharedPreferences prefs;
 
     private final LinearLayout root;
+    private final LinearLayout mainCol;
     private final LinearLayout header;
     private TextView miniScore;
     private LinearLayout sideBox;
@@ -113,11 +129,14 @@ final class Panel {
     private ChoiceRow threadsRow;
     private ChoiceRow hashRow;
     private ChoiceRow timeRow;
+    private LinearLayout advancedSection;
+    private TextView advancedToggle;
     private FrameLayout bubble;
 
     private ViewGroup attachedTo;
     private boolean minimized;
     private boolean drawerOpen;
+    private boolean advancedOpen;
     private boolean hidden;
     private boolean glass;
     private boolean black;
@@ -138,35 +157,41 @@ final class Panel {
         density = activity.getResources().getDisplayMetrics().density;
         prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         multiPv = clamp(prefs.getInt(KEY_MULTIPV, 3));
-        glass = prefs.getBoolean(KEY_GLASS, false);
+        glass = prefs.getBoolean(KEY_GLASS, true);
         depth = clampDepth(prefs.getInt(KEY_DEPTH, 0));
         threads = clampThreads(prefs.getInt(KEY_THREADS, 2));
         hashMb = clampHash(prefs.getInt(KEY_HASH, 64));
         timeLimit = clampTime(prefs.getInt(KEY_TIME, 0));
 
         root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOrientation(LinearLayout.HORIZONTAL);
         root.setClipToOutline(true);
+        root.setElevation(dp(12));
         root.setForeground(borderOnly());
         applyPanelBackground();
 
-        header = buildHeader(activity);
-        root.addView(header, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(34)));
-
         evalBar = new EvalBar(activity);
-        root.addView(evalBar, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)));
+        root.addView(evalBar, lp(dp(6), LinearLayout.LayoutParams.MATCH_PARENT));
+
+        mainCol = new LinearLayout(activity);
+        mainCol.setOrientation(LinearLayout.VERTICAL);
+        root.addView(mainCol, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        header = buildHeader(activity);
+        mainCol.addView(header, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)));
 
         statusRow = buildStatus(activity);
-        root.addView(statusRow, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+        mainCol.addView(statusRow, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         rowsContainer = buildRows(activity);
-        root.addView(rowsContainer, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+        mainCol.addView(rowsContainer, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         drawer = buildDrawer(activity);
         drawer.setVisibility(View.GONE);
-        root.addView(drawer, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+        mainCol.addView(drawer, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         bubble = buildBubble(activity);
@@ -186,15 +211,14 @@ final class Panel {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(10), 0, dp(8), 0);
+        bar.setPadding(dp(12), 0, dp(8), 0);
 
         FrameLayout iconBox = new FrameLayout(a);
         iconBox.setBackground(box(C_ACTIVE, 6, C_BORDER, 1));
-        TextView knight = text(a, "\u265E", 13, C_TEXT, Typeface.DEFAULT);
-        knight.setGravity(Gravity.CENTER);
+        KnightIcon knight = new KnightIcon(a);
         iconBox.addView(knight, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        bar.addView(iconBox, lp(dp(20), dp(20)));
+        bar.addView(iconBox, lp(dp(22), dp(22)));
 
         TextView title = text(a, "Engine", 12.5f, C_TEXT, MEDIUM);
         title.setSingleLine(true);
@@ -320,13 +344,22 @@ final class Panel {
                         int dy = (int) (event.getRawY() - downY);
                         if (Math.abs(dx) > dp(4) || Math.abs(dy) > dp(4)) dragging = true;
                         if (dragging) {
-                            lp.leftMargin = Math.max(0, startLeft + dx);
-                            lp.topMargin = Math.max(0, startTop + dy);
+                            int maxX = attachedTo != null ? Math.max(0, attachedTo.getWidth() - root.getWidth()) : Integer.MAX_VALUE;
+                            int maxY = attachedTo != null ? Math.max(0, attachedTo.getHeight() - root.getHeight()) : Integer.MAX_VALUE;
+                            lp.leftMargin = Math.max(0, Math.min(maxX, startLeft + dx));
+                            lp.topMargin = Math.max(0, Math.min(maxY, startTop + dy));
                             root.setLayoutParams(lp);
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (!dragging) view.performClick();
+                        if (dragging) {
+                            prefs.edit()
+                                    .putInt(KEY_POS_X, lp.leftMargin)
+                                    .putInt(KEY_POS_Y, lp.topMargin)
+                                    .apply();
+                        } else {
+                            view.performClick();
+                        }
                         return dragging;
                     default:
                         return false;
@@ -341,9 +374,9 @@ final class Panel {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(10), dp(6), dp(10), dp(4));
+        row.setPadding(dp(12), dp(8), dp(12), dp(4));
 
-        statusLeft = text(a, "Menunggu posisi", 11, C_MUTED, MONO);
+        statusLeft = text(a, "Menunggu posisi", 11.5f, C_SECOND, Typeface.DEFAULT);
         statusLeft.setSingleLine(true);
         statusRight = text(a, "3 panah", 11, C_MUTED, MONO);
         statusRight.setSingleLine(true);
@@ -359,13 +392,13 @@ final class Panel {
     private LinearLayout buildRows(Activity a) {
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(6), dp(2), dp(6), dp(8));
+        list.setPadding(dp(8), dp(4), dp(8), dp(10));
 
         for (int i = 0; i < rows.length; i++) {
             final int index = i;
             Row row = new Row(a, index);
-            LinearLayout.LayoutParams lp = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(26));
-            if (i > 0) lp.topMargin = dp(2);
+            LinearLayout.LayoutParams lp = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(30));
+            if (i > 0) lp.topMargin = dp(3);
             row.setVisibility(View.GONE);
             list.addView(row, lp);
             rows[i] = row;
@@ -388,14 +421,15 @@ final class Panel {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(10), dp(10), dp(10), dp(10));
 
-        // Five settings groups outgrow a short screen, so the drawer scrolls.
-        ScrollView scroll = new ScrollView(a);
-        scroll.setFillViewport(true);
+        int screenH = a.getResources().getDisplayMetrics().heightPixels;
+        int maxDrawerH = Math.min(dp(260), Math.max(dp(160), screenH / 2));
+        MaxHeightScrollView scroll = new MaxHeightScrollView(a, maxDrawerH);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT));
-        panel.addView(scroll, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)));
+        panel.addView(scroll, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout counts = new LinearLayout(a);
         counts.setOrientation(LinearLayout.VERTICAL);
@@ -437,6 +471,29 @@ final class Panel {
         content.addView(counts, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        advancedToggle = text(a, "Lanjutan \u25BE", 11, C_SECOND, MEDIUM);
+        advancedToggle.setGravity(Gravity.CENTER_VERTICAL);
+        advancedToggle.setPadding(dp(8), 0, dp(8), 0);
+        advancedToggle.setBackground(box(C_CARD, 6, C_BORDER, 1));
+        advancedToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                animateLayout();
+                advancedOpen = !advancedOpen;
+                advancedSection.setVisibility(advancedOpen ? View.VISIBLE : View.GONE);
+                advancedToggle.setText(advancedOpen ? "Lanjutan \u25B4" : "Lanjutan \u25BE");
+            }
+        });
+        LinearLayout.LayoutParams advToggleLp = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(26));
+        advToggleLp.topMargin = dp(10);
+        content.addView(advancedToggle, advToggleLp);
+
+        advancedSection = new LinearLayout(a);
+        advancedSection.setOrientation(LinearLayout.VERTICAL);
+        advancedSection.setVisibility(View.GONE);
+        content.addView(advancedSection, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
         depthRow = new ChoiceRow(a, "Kedalaman", DEPTH_LABELS, DEPTHS, depth, "",
                 new OptionAction() {
                     @Override
@@ -446,7 +503,7 @@ final class Panel {
                         notifyEngine();
                     }
                 });
-        addSetting(content, depthRow);
+        addSetting(advancedSection, depthRow);
 
         threadsRow = new ChoiceRow(a, "Thread CPU", new String[]{"1", "2", "4"}, THREADS,
                 threads, "", new OptionAction() {
@@ -457,7 +514,7 @@ final class Panel {
                         notifyEngine();
                     }
                 });
-        addSetting(content, threadsRow);
+        addSetting(advancedSection, threadsRow);
 
         hashRow = new ChoiceRow(a, "Memori hash", new String[]{"16", "64", "128"}, HASHES,
                 hashMb, " MB", new OptionAction() {
@@ -468,7 +525,7 @@ final class Panel {
                         notifyEngine();
                     }
                 });
-        addSetting(content, hashRow);
+        addSetting(advancedSection, hashRow);
 
         timeRow = new ChoiceRow(a, "Batas waktu", TIME_LABELS, TIMES, timeLimit, "",
                 new OptionAction() {
@@ -479,7 +536,7 @@ final class Panel {
                         notifyEngine();
                     }
                 });
-        addSetting(content, timeRow);
+        addSetting(advancedSection, timeRow);
 
         LinearLayout background = new LinearLayout(a);
         background.setOrientation(LinearLayout.VERTICAL);
@@ -542,9 +599,9 @@ final class Panel {
         LinearLayout creditRow = new LinearLayout(a);
         creditRow.setOrientation(LinearLayout.HORIZONTAL);
         creditRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView credit = text(a, "Dibuat oleh BWZ", 11.5f, C_TEXT, MEDIUM);
+        TextView credit = text(a, "Dibuat oleh Zertex", 11.5f, C_TEXT, MEDIUM);
         credit.setSingleLine(true);
-        TextView version = text(a, "v2.3", 10, C_MUTED, MONO);
+        TextView version = text(a, "v2.5", 10, C_MUTED, MONO);
         creditRow.addView(credit, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         creditRow.addView(version, lp(LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -552,7 +609,7 @@ final class Panel {
         card.addView(creditRow, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        TextView tagline = text(a, "BWZ \u00b7 Stockfish NNUE Overlay", 10.5f, C_MUTED,
+        TextView tagline = text(a, "Zertex \u00b7 Stockfish NNUE Overlay", 10.5f, C_MUTED,
                 Typeface.DEFAULT);
         tagline.setSingleLine(true);
         LinearLayout.LayoutParams taglineLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -577,10 +634,8 @@ final class Panel {
 
     private FrameLayout buildBubble(Activity a) {
         FrameLayout frame = new FrameLayout(a);
-        TextView knight = text(a, "\u265E", 15, C_TEXT, Typeface.DEFAULT);
-        knight.setGravity(Gravity.CENTER);
-        frame.addView(knight, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        KnightIcon knight = new KnightIcon(a);
+        frame.addView(knight, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         frame.setContentDescription("Buka panel engine");
         frame.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -683,7 +738,10 @@ final class Panel {
             boolean show = i < count && result.moves[i] != null;
             rows[i].setVisibility(show ? View.VISIBLE : View.GONE);
             if (show) {
-                rows[i].bind(result.moves[i], result.scoreText[i], i);
+                String tail = result.pvTail != null && i < result.pvTail.length ? result.pvTail[i] : null;
+                int delta = Math.abs(result.scores[0] - result.scores[i]);
+                float strength = Math.max(0.24f, 0.88f - delta / 260f);
+                rows[i].bind(result.moves[i], tail, result.scoreText[i], i, strength);
             }
         }
         miniScore.setText(count > 0 && result.moves[0] != null
@@ -772,7 +830,7 @@ final class Panel {
         prefs.edit().putInt(KEY_MULTIPV, multiPv).apply();
         mpvValue.setText(multiPv + " panah");
         for (int i = 0; i < mpvButtons.length; i++) {
-            styleChoice(mpvButtons[i], i + 1 == multiPv);
+            styleChoice(mpvButtons[i], i + 1 == multiPv, true);
         }
         for (int i = multiPv; i < rows.length; i++) {
             rows[i].setVisibility(View.GONE);
@@ -796,6 +854,7 @@ final class Panel {
     }
 
     private void setMinimized(boolean value) {
+        if (attachedTo != null) animateLayout();
         minimized = value;
         if (value && drawerOpen) {
             drawerOpen = false;
@@ -833,6 +892,7 @@ final class Panel {
         boolean full = show && !minimized;
         // The drawer replaces the move list so the settings fit one screen.
         boolean body = full && !drawerOpen;
+        mainCol.setVisibility(show ? View.VISIBLE : View.GONE);
         header.setVisibility(show ? View.VISIBLE : View.GONE);
         bubble.setVisibility(show ? View.GONE : View.VISIBLE);
         evalBar.setVisibility(full ? View.VISIBLE : View.GONE);
@@ -844,8 +904,8 @@ final class Panel {
         drawer.setVisibility(show && drawerOpen ? View.VISIBLE : View.GONE);
         if (hidden) {
             root.setForeground(null);
-            root.setBackground(box(0xD9141415, 20, C_BORDER_OUTER, 1));
-            root.setAlpha(0.62f);
+            root.setBackground(box(0xCC0C0F16, 20, 0x7338BDF8, 1));
+            root.setAlpha(0.76f);
         } else {
             root.setForeground(borderOnly());
             root.setAlpha(1f);
@@ -855,6 +915,7 @@ final class Panel {
 
     private void toggleDrawer() {
         if (hidden) return;
+        animateLayout();
         drawerOpen = !drawerOpen;
         menuIcon.setActive(drawerOpen);
         menuIcon.setBackground(box(drawerOpen ? C_ACTIVE : Color.TRANSPARENT, 6, 0, 0));
@@ -862,7 +923,19 @@ final class Panel {
     }
 
     private void applyPanelBackground() {
-        root.setBackground(box(glass ? C_PANEL_GLASS : C_PANEL, 14, C_BORDER_OUTER, 1));
+        root.setBackground(box(glass ? C_PANEL_GLASS : C_PANEL, 14, 0, 0));
+        if (drawer != null) drawer.setBackgroundColor(glass ? C_DRAWER_GLASS : C_DRAWER);
+    }
+
+    private void animateLayout() {
+        if (attachedTo == null) return;
+        try {
+            AutoTransition t = new AutoTransition();
+            t.setDuration(180);
+            t.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+            TransitionManager.beginDelayedTransition(root, t);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void applyRowStyles() {
@@ -878,8 +951,14 @@ final class Panel {
     }
 
     private void styleChoice(TextView button, boolean active) {
-        button.setBackground(box(active ? C_TEXT : C_CARD, 6, active ? 0 : C_BORDER, 1));
-        button.setTextColor(active ? C_ON_LIGHT : C_SECOND);
+        styleChoice(button, active, false);
+    }
+
+    private void styleChoice(TextView button, boolean active, boolean accent) {
+        int bg = active ? C_CHIP_ACTIVE : C_CARD;
+        int stroke = active ? (accent ? C_CHIP_BORDER_ACCENT : C_CHIP_BORDER_ACTIVE) : C_BORDER;
+        button.setBackground(box(bg, 6, stroke, 1));
+        button.setTextColor(active ? C_TEXT : C_MUTED);
     }
 
     // --------------------------------------------------------------- attach
@@ -892,8 +971,12 @@ final class Panel {
                         : minimized ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(240),
                 hidden ? dp(40) : ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.TOP | Gravity.START;
-        lp.leftMargin = dp(8);
-        lp.topMargin = dp(64);
+        int savedX = prefs.getInt(KEY_POS_X, dp(8));
+        int savedY = prefs.getInt(KEY_POS_Y, dp(64));
+        int maxX = decor.getWidth() > dp(240) ? decor.getWidth() - dp(240) : savedX;
+        int maxY = decor.getHeight() > dp(120) ? decor.getHeight() - dp(120) : savedY;
+        lp.leftMargin = Math.max(0, Math.min(maxX, savedX));
+        lp.topMargin = Math.max(0, Math.min(maxY, savedY));
         decor.addView(root, lp);
         attachedTo = decor;
         root.setMinimumWidth(hidden || !minimized ? 0 : dp(172));
@@ -931,12 +1014,17 @@ final class Panel {
         private final TextView badge;
         private final TextView move;
         private final TextView score;
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int index;
         private int boundRank = -1;
+        private float strength = 0f;
 
         Row(Context context, int index) {
             super(context);
             this.index = index;
+            setWillNotDraw(false);
+            setClipToOutline(true);
+            barPaint.setColor(C_ROW_BAR);
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(6), 0, dp(6), 0);
@@ -970,7 +1058,19 @@ final class Panel {
             });
         }
 
-        void bind(String moveText, String scoreText, int rank) {
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (strength > 0f) {
+                canvas.drawRect(0, 0, getWidth() * strength, getHeight(), barPaint);
+            }
+            super.onDraw(canvas);
+        }
+
+        void bind(String moveText, String tailText, String scoreText, int rank, float barStrength) {
+            if (Math.abs(barStrength - strength) > 0.01f) {
+                strength = barStrength;
+                invalidate();
+            }
             if (rank != boundRank) {
                 boundRank = rank;
                 badge.setBackground(box(rank == 0 ? C_BADGE_BEST : C_BADGE_REST, 5, 0, 0));
@@ -978,7 +1078,17 @@ final class Panel {
                 move.setTextColor(rank == 0 ? C_TEXT : C_SECOND);
             }
             badge.setText(String.valueOf(rank + 1));
-            move.setText(moveText);
+            if (tailText != null && !tailText.isEmpty()) {
+                SpannableString span = new SpannableString(moveText + "  " + tailText);
+                int start = moveText.length();
+                span.setSpan(new ForegroundColorSpan(C_MUTED), start, span.length(),
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                span.setSpan(new RelativeSizeSpan(0.88f), start, span.length(),
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                move.setText(span);
+            } else {
+                move.setText(moveText);
+            }
             score.setText(scoreText);
             score.setTextColor(scoreText != null && scoreText.startsWith("-")
                     ? C_SECOND : C_POS);
@@ -990,6 +1100,8 @@ final class Panel {
         private final Paint track = new Paint();
         private final Paint fill = new Paint();
         private float fraction = 0.5f;
+        private float target = 0.5f;
+        private ValueAnimator anim;
 
         EvalBar(Context context) {
             super(context);
@@ -998,16 +1110,28 @@ final class Panel {
         }
 
         void setFraction(float next) {
-            if (Math.abs(next - fraction) < 0.001f) return;
-            fraction = next;
-            invalidate();
+            if (Math.abs(next - target) < 0.002f) return;
+            target = next;
+            if (anim != null) anim.cancel();
+            anim = ValueAnimator.ofFloat(fraction, next);
+            anim.setDuration(260);
+            anim.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+            anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                @Override
+                public void onAnimationUpdate(ValueAnimator a) {
+                    fraction = (Float) a.getAnimatedValue();
+                    invalidate();
+                }
+            });
+            anim.start();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             int width = getWidth(), height = getHeight();
             canvas.drawRect(0, 0, width, height, track);
-            canvas.drawRect(0, 0, width * fraction, height, fill);
+            float fillH = height * fraction;
+            canvas.drawRect(0, height - fillH, width, height, fill);
         }
     }
 
@@ -1079,6 +1203,57 @@ final class Panel {
             path.lineTo(width * 0.50f, collapsed ? bottom : top);
             path.lineTo(width * 0.70f, collapsed ? top : bottom);
             canvas.drawPath(path, paint);
+        }
+    }
+
+    private static final class KnightIcon extends View {
+
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final float density;
+
+        KnightIcon(Context context) {
+            super(context);
+            density = context.getResources().getDisplayMetrics().density;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(1.45f * density);
+            paint.setColor(C_TEXT);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight();
+            float sx = w / 24f, sy = h / 24f;
+            path.reset();
+            path.moveTo(6f * sx, 19f * sy);
+            path.lineTo(18f * sx, 19f * sy);
+            path.moveTo(8f * sx, 19f * sy);
+            path.cubicTo(8f * sx, 15.5f * sy, 10.5f * sx, 14f * sy, 11f * sx, 11.5f * sy);
+            path.lineTo(8f * sx, 12.2f * sy);
+            path.lineTo(6.8f * sx, 10.2f * sy);
+            path.lineTo(10.5f * sx, 6.2f * sy);
+            path.lineTo(12.2f * sx, 4.8f * sy);
+            path.cubicTo(15.6f * sx, 5.4f * sy, 17.5f * sx, 8.2f * sy, 17.2f * sx, 12.5f * sy);
+            path.cubicTo(17f * sx, 15.2f * sy, 16.2f * sx, 17.2f * sy, 16f * sx, 19f * sy);
+            canvas.drawPath(path, paint);
+        }
+    }
+
+    private static final class MaxHeightScrollView extends ScrollView {
+
+        private final int maxHeight;
+
+        MaxHeightScrollView(Context context, int maxHeight) {
+            super(context);
+            this.maxHeight = maxHeight;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int capped = MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST);
+            super.onMeasure(widthMeasureSpec, capped);
         }
     }
 

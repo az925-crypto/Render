@@ -34,6 +34,7 @@ final class Engine {
     static final class Result {
         final String[] lines;
         final String[] moves;
+        final String[] pvTail;
         /** Centipawns from White's point of view; mates are huge. */
         final int[] scores;
         final String[] scoreText;
@@ -50,6 +51,7 @@ final class Engine {
             this.count = count;
             lines = new String[count];
             moves = new String[count];
+            pvTail = new String[count];
             scores = new int[count];
             scoreText = new String[count];
             wdlWin = new int[count];
@@ -64,6 +66,7 @@ final class Engine {
             count = other.count;
             lines = other.lines.clone();
             moves = other.moves.clone();
+            pvTail = other.pvTail.clone();
             scores = other.scores.clone();
             scoreText = other.scoreText.clone();
             wdlWin = other.wdlWin.clone();
@@ -389,6 +392,7 @@ final class Engine {
         long nps = 0;
         long nodes = 0;
         String move = null;
+        String tail = null;
         for (int i = 0; i < tokens.length - 1; i++) {
             String token = tokens[i];
             if ("multipv".equals(token)) {
@@ -414,6 +418,13 @@ final class Engine {
                 }
             } else if ("pv".equals(token)) {
                 move = tokens[i + 1];
+                if (i + 2 < tokens.length) {
+                    StringBuilder sb = new StringBuilder(tokens[i + 2]);
+                    if (i + 3 < tokens.length) {
+                        sb.append(' ').append(tokens[i + 3]);
+                    }
+                    tail = sb.toString();
+                }
                 break;
             }
         }
@@ -423,6 +434,7 @@ final class Engine {
         if (move == null || kind == null || index < 0 || index >= count) return false;
 
         result.moves[index] = move;
+        result.pvTail[index] = tail;
         result.scores[index] = white ? cp : -cp;
         result.scoreText[index] = scoreText(white, kind, raw);
         result.lines[index] = (index + 1) + ".  " + move + "   " + result.scoreText[index];
