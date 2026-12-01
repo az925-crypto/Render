@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -38,9 +39,29 @@ final class Panel {
         void onMultiPv(int count);
     }
 
+    interface EngineAction {
+        void onEngine(int depth, int threads, int hash);
+    }
+
+    interface HideAction {
+        void onHidden(boolean hidden);
+    }
+
+    private interface OptionAction {
+        void onOption(int value);
+    }
+
     private static final String PREFS = "chessmod";
     private static final String KEY_MULTIPV = "multipv";
     private static final String KEY_GLASS = "panel_glass";
+    private static final String KEY_DEPTH = "engine_depth";
+    private static final String KEY_THREADS = "engine_threads";
+    private static final String KEY_HASH = "engine_hash";
+
+    private static final int[] DEPTHS = {0, 12, 16, 20, 24};
+    private static final String[] DEPTH_LABELS = {"Auto", "12", "16", "20", "24"};
+    private static final int[] THREADS = {1, 2, 4};
+    private static final int[] HASHES = {16, 64, 128};
 
     private static final int C_PANEL = 0xFF141415;
     private static final int C_PANEL_GLASS = 0xDB141415;
@@ -85,24 +106,37 @@ final class Panel {
     private final TextView[] mpvButtons = new TextView[Engine.MAX_MULTIPV];
     private TextView solidButton;
     private TextView glassButton;
+    private ChoiceRow depthRow;
+    private ChoiceRow threadsRow;
+    private ChoiceRow hashRow;
+    private FrameLayout bubble;
 
     private ViewGroup attachedTo;
     private boolean minimized;
     private boolean drawerOpen;
+    private boolean hidden;
     private boolean glass;
     private boolean black;
     private int multiPv = 3;
+    private int depth;
+    private int threads = 2;
+    private int hashMb = 32;
     private int focused = -1;
 
     private RowAction rowAction;
     private SideAction sideAction;
     private MultiPvAction multiPvAction;
+    private EngineAction engineAction;
+    private HideAction hideAction;
 
     Panel(Activity activity) {
         density = activity.getResources().getDisplayMetrics().density;
         prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         multiPv = clamp(prefs.getInt(KEY_MULTIPV, 3));
         glass = prefs.getBoolean(KEY_GLASS, false);
+        depth = clampDepth(prefs.getInt(KEY_DEPTH, 0));
+        threads = clampThreads(prefs.getInt(KEY_THREADS, 2));
+        hashMb = clampHash(prefs.getInt(KEY_HASH, 32));
 
         root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -128,6 +162,11 @@ final class Panel {
         drawer.setVisibility(View.GONE);
         root.addView(drawer, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        bubble = buildBubble(activity);
+        bubble.setVisibility(View.GONE);
+        root.addView(bubble, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT));
 
         setMultiPv(multiPv, false);
         setGlass(glass, false);
@@ -281,6 +320,7 @@ final class Panel {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
+                        if (!dragging) view.performClick();
                         return dragging;
                     default:
                         return false;
@@ -341,8 +381,15 @@ final class Panel {
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(10), dp(10), dp(10), dp(10));
-        panel.addView(content, lp(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // Five settings groups outgrow a short screen, so the drawer scrolls.
+        ScrollView scroll = new ScrollView(a);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(content, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)));
 
         LinearLayout counts = new LinearLayout(a);
         counts.setOrientation(LinearLayout.VERTICAL);
@@ -384,6 +431,39 @@ final class Panel {
         content.addView(counts, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        depthRow = new ChoiceRow(a, "Kedalaman", DEPTH_LABELS, DEPTHS, depth, "",
+                new OptionAction() {
+                    @Override
+                    public void onOption(int value) {
+                        depth = value;
+                        prefs.edit().putInt(KEY_DEPTH, depth).apply();
+                        notifyEngine();
+                    }
+                });
+        addSetting(content, depthRow);
+
+        threadsRow = new ChoiceRow(a, "Thread CPU", new String[]{"1", "2", "4"}, THREADS,
+                threads, "", new OptionAction() {
+                    @Override
+                    public void onOption(int value) {
+                        threads = value;
+                        prefs.edit().putInt(KEY_THREADS, threads).apply();
+                        notifyEngine();
+                    }
+                });
+        addSetting(content, threadsRow);
+
+        hashRow = new ChoiceRow(a, "Memori hash", new String[]{"16", "64", "128"}, HASHES,
+                hashMb, " MB", new OptionAction() {
+                    @Override
+                    public void onOption(int value) {
+                        hashMb = value;
+                        prefs.edit().putInt(KEY_HASH, hashMb).apply();
+                        notifyEngine();
+                    }
+                });
+        addSetting(content, hashRow);
+
         LinearLayout background = new LinearLayout(a);
         background.setOrientation(LinearLayout.VERTICAL);
         TextView bgLabel = text(a, "Latar panel", 11, C_SECOND, Typeface.DEFAULT);
@@ -423,6 +503,20 @@ final class Panel {
         bgLp.topMargin = dp(10);
         content.addView(background, bgLp);
 
+        TextView hide = text(a, "Sembunyikan panel", 11, C_SECOND, MEDIUM);
+        hide.setGravity(Gravity.CENTER);
+        hide.setContentDescription("Sembunyikan panel jadi gelembung kecil");
+        hide.setBackground(box(C_CARD, 6, C_BORDER, 1));
+        hide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                setHidden(true);
+            }
+        });
+        LinearLayout.LayoutParams hideLp = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(28));
+        hideLp.topMargin = dp(10);
+        content.addView(hide, hideLp);
+
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(box(C_CARD, 8, C_BORDER, 1));
@@ -433,7 +527,7 @@ final class Panel {
         creditRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView credit = text(a, "Dibuat oleh BWZ", 11.5f, C_TEXT, MEDIUM);
         credit.setSingleLine(true);
-        TextView version = text(a, "v2.1", 10, C_MUTED, MONO);
+        TextView version = text(a, "v2.2", 10, C_MUTED, MONO);
         creditRow.addView(credit, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         creditRow.addView(version, lp(LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -455,6 +549,104 @@ final class Panel {
         content.addView(card, cardLp);
 
         return panel;
+    }
+
+    private void addSetting(LinearLayout content, View row) {
+        LinearLayout.LayoutParams params = lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(10);
+        content.addView(row, params);
+    }
+
+    private FrameLayout buildBubble(Activity a) {
+        FrameLayout frame = new FrameLayout(a);
+        TextView knight = text(a, "\u265E", 15, C_TEXT, Typeface.DEFAULT);
+        knight.setGravity(Gravity.CENTER);
+        frame.addView(knight, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        frame.setContentDescription("Buka panel engine");
+        frame.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                setHidden(false);
+            }
+        });
+        installDrag(frame);
+        return frame;
+    }
+
+    /** One labelled row of choice chips with the current value on the right. */
+    private final class ChoiceRow extends LinearLayout {
+
+        private final TextView value;
+        private final TextView[] buttons;
+        private final String[] labels;
+        private final int[] values;
+        private final String suffix;
+        private final OptionAction action;
+        private int selected;
+
+        ChoiceRow(Activity a, String title, String[] labels, int[] values, int current,
+                String suffix, OptionAction action) {
+            super(a);
+            this.labels = labels;
+            this.values = values;
+            this.suffix = suffix;
+            this.action = action;
+            setOrientation(VERTICAL);
+
+            LinearLayout head = new LinearLayout(a);
+            head.setOrientation(HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = text(a, title, 11, C_SECOND, Typeface.DEFAULT);
+            label.setSingleLine(true);
+            value = text(a, "", 11, C_TEXT, MONO);
+            head.addView(label, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            head.addView(value, lp(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams headLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            headLp.bottomMargin = dp(6);
+            addView(head, headLp);
+
+            LinearLayout chips = new LinearLayout(a);
+            chips.setOrientation(HORIZONTAL);
+            buttons = new TextView[labels.length];
+            for (int i = 0; i < labels.length; i++) {
+                final int index = i;
+                TextView button = text(a, labels[i], 11, C_SECOND, MONO);
+                button.setGravity(Gravity.CENTER);
+                button.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        select(index);
+                        if (action != null) action.onOption(values[index]);
+                    }
+                });
+                LinearLayout.LayoutParams buttonLp =
+                        new LinearLayout.LayoutParams(0, dp(26), 1f);
+                if (i < labels.length - 1) buttonLp.rightMargin = dp(4);
+                chips.addView(button, buttonLp);
+                buttons[i] = button;
+            }
+            addView(chips, lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            int found = 0;
+            for (int i = 0; i < values.length; i++) {
+                if (values[i] == current) found = i;
+            }
+            select(found);
+        }
+
+        void select(int index) {
+            selected = Math.max(0, Math.min(values.length - 1, index));
+            for (int i = 0; i < buttons.length; i++) {
+                styleChoice(buttons[i], i == selected);
+            }
+            value.setText(labels[selected] + suffix);
+        }
     }
 
     // ---------------------------------------------------------------- state
@@ -513,6 +705,30 @@ final class Panel {
         multiPvAction = action;
     }
 
+    void setEngineAction(EngineAction action) {
+        engineAction = action;
+    }
+
+    void setHideAction(HideAction action) {
+        hideAction = action;
+    }
+
+    int getDepth() {
+        return depth;
+    }
+
+    int getThreads() {
+        return threads;
+    }
+
+    int getHash() {
+        return hashMb;
+    }
+
+    private void notifyEngine() {
+        if (engineAction != null) engineAction.onEngine(depth, threads, hashMb);
+    }
+
     private void chooseMultiPv(int count) {
         if (count == multiPv) return;
         setMultiPv(count, true);
@@ -548,27 +764,68 @@ final class Panel {
 
     private void setMinimized(boolean value) {
         minimized = value;
-        evalBar.setVisibility(value ? View.GONE : View.VISIBLE);
-        statusRow.setVisibility(value ? View.GONE : View.VISIBLE);
-        rowsContainer.setVisibility(value ? View.GONE : View.VISIBLE);
-        sideBox.setVisibility(value ? View.GONE : View.VISIBLE);
-        menuIcon.setVisibility(value ? View.GONE : View.VISIBLE);
-        miniScore.setVisibility(value ? View.VISIBLE : View.GONE);
         if (value && drawerOpen) {
             drawerOpen = false;
             menuIcon.setActive(false);
             menuIcon.setBackground(box(Color.TRANSPARENT, 6, 0, 0));
         }
-        drawer.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
         collapseIcon.setCollapsed(value);
+        applyVisibility();
         updateWidth();
     }
 
+    /**
+     * Hide everything except a small semi-transparent bubble. Tapping the
+     * bubble brings the panel back; arrows follow the same state.
+     */
+    void setHidden(boolean value) {
+        if (hidden == value) return;
+        hidden = value;
+        if (value && drawerOpen) {
+            drawerOpen = false;
+            menuIcon.setActive(false);
+            menuIcon.setBackground(box(Color.TRANSPARENT, 6, 0, 0));
+        }
+        applyVisibility();
+        updateWidth();
+        if (hideAction != null) hideAction.onHidden(hidden);
+    }
+
+    boolean isHidden() {
+        return hidden;
+    }
+
+    private void applyVisibility() {
+        boolean show = !hidden;
+        boolean full = show && !minimized;
+        // The drawer replaces the move list so the settings fit one screen.
+        boolean body = full && !drawerOpen;
+        header.setVisibility(show ? View.VISIBLE : View.GONE);
+        bubble.setVisibility(show ? View.GONE : View.VISIBLE);
+        evalBar.setVisibility(full ? View.VISIBLE : View.GONE);
+        statusRow.setVisibility(body ? View.VISIBLE : View.GONE);
+        rowsContainer.setVisibility(body ? View.VISIBLE : View.GONE);
+        sideBox.setVisibility(full ? View.VISIBLE : View.GONE);
+        menuIcon.setVisibility(full ? View.VISIBLE : View.GONE);
+        miniScore.setVisibility(show && minimized ? View.VISIBLE : View.GONE);
+        drawer.setVisibility(show && drawerOpen ? View.VISIBLE : View.GONE);
+        if (hidden) {
+            root.setForeground(null);
+            root.setBackground(box(0xD9141415, 20, C_BORDER_OUTER, 1));
+            root.setAlpha(0.62f);
+        } else {
+            root.setForeground(borderOnly());
+            root.setAlpha(1f);
+            applyPanelBackground();
+        }
+    }
+
     private void toggleDrawer() {
+        if (hidden) return;
         drawerOpen = !drawerOpen;
-        drawer.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
         menuIcon.setActive(drawerOpen);
         menuIcon.setBackground(box(drawerOpen ? C_ACTIVE : Color.TRANSPARENT, 6, 0, 0));
+        applyVisibility();
     }
 
     private void applyPanelBackground() {
@@ -598,14 +855,15 @@ final class Panel {
         if (attachedTo == decor && root.getParent() == decor) return;
         detach();
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                minimized ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(240),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+                hidden ? dp(40)
+                        : minimized ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(240),
+                hidden ? dp(40) : ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.leftMargin = dp(8);
         lp.topMargin = dp(64);
         decor.addView(root, lp);
         attachedTo = decor;
-        root.setMinimumWidth(minimized ? dp(172) : 0);
+        root.setMinimumWidth(hidden || !minimized ? 0 : dp(172));
         L.i("panel attached");
     }
 
@@ -621,9 +879,16 @@ final class Panel {
         ViewGroup.LayoutParams params = root.getLayoutParams();
         if (!(params instanceof FrameLayout.LayoutParams)) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) params;
-        lp.width = minimized ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(240);
+        if (hidden) {
+            lp.width = dp(40);
+            lp.height = dp(40);
+            root.setMinimumWidth(0);
+        } else {
+            lp.width = minimized ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(240);
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            root.setMinimumWidth(minimized ? dp(172) : 0);
+        }
         root.setLayoutParams(lp);
-        root.setMinimumWidth(minimized ? dp(172) : 0);
     }
 
     // ---------------------------------------------------------------- chrome
@@ -826,5 +1091,26 @@ final class Panel {
 
     private static int clamp(int value) {
         return Math.max(1, Math.min(Engine.MAX_MULTIPV, value));
+    }
+
+    private static int clampDepth(int value) {
+        for (int option : DEPTHS) {
+            if (option == value) return value;
+        }
+        return 0;
+    }
+
+    private static int clampThreads(int value) {
+        for (int option : THREADS) {
+            if (option == value) return value;
+        }
+        return 2;
+    }
+
+    private static int clampHash(int value) {
+        for (int option : HASHES) {
+            if (option == value) return value;
+        }
+        return 32;
     }
 }

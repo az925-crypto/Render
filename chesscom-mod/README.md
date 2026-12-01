@@ -33,8 +33,10 @@ decompiled or rebuilt.
   the tip. Colour compares each line with the engine's best move: blue = best,
   green = as good, grey = playable, red = a mistake.
 - The Graphite Dark panel has a White/Black switch, a 2dp eval bar, tap-to-filter
-  rows, a settings drawer (arrow count, solid/glass background, credits) and a
-  minimize button that shrinks it to a header capsule.
+  rows, a settings drawer (arrow count, engine depth/threads/hash, solid/glass
+  background, hide, credits), a minimize button that shrinks it to a header
+  capsule, and a hide button that leaves only a small translucent bubble. Tap
+  the bubble to restore the panel; the arrows hide with it.
 - `getPositionWithPremoves()` (falling back to `getPosition`/`getBoard` and any
   no-argument accessor returning a FEN) is called by reflection. A renamed
   method only disables the panel; it cannot crash chess.com.
@@ -100,6 +102,22 @@ a pinned SHA-256. To patch offline, pass `--stockfish /path/to/libstockfish.so`.
 Other options: `--out DIR`, `--install` (adb uninstall + `install-multiple`,
 asks first; `--yes` skips the prompt).
 
+### Clone mode
+
+`--clone` gives the bundle its own package id (`com.chess.mod`, label
+"Chess Mod") so it installs **beside** the official chess.com app:
+
+```bash
+sh chesscom-mod.sh --base base.apk --splits . --clone
+# output: chesscom-mod-clone-out/
+```
+
+The patcher renames the manifest package, every provider authority and the
+custom permission; class names, resources and split names stay untouched, so
+the split set still installs as one app. Use `--package com.example.engine` to
+pick a different id. The clone still cannot use Google sign-in (re-signing
+breaks the signature-bound OAuth client); guest or email + password works.
+
 ## Install
 
 The mod uses a different signing key, so the stock app must be uninstalled
@@ -116,6 +134,22 @@ adb install-multiple chesscom-mod-out/base.apk \
 On the phone, open the output folder with SAI (Split APKs Installer) or another
 split-aware installer and choose "install". Do not update the app from Play
 Store afterwards; the signature will not match.
+
+## Settings
+
+The slider button in the header opens the drawer:
+
+| Setting | Values | Notes |
+|---|---|---|
+| Jumlah panah | 1–5 | MultiPV; re-searches the current position |
+| Kedalaman | Auto, 12, 16, 20, 24 | Auto = 0.9 s movetime, otherwise `go depth N` |
+| Thread CPU | 1, 2, 4 | Stockfish thread count |
+| Memori hash | 16, 64, 128 MB | Transposition table size |
+
+Values live in the `chessmod` preferences and apply on the next search. The
+drawer also switches the background between solid and glass, and
+"Sembunyikan panel" turns the whole card into a 40dp bubble at 62% opacity;
+tap the bubble to bring the panel and its arrows back.
 
 ## Limitations
 

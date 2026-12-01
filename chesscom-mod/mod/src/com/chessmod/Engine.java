@@ -53,7 +53,12 @@ final class Engine {
     private String lastFen = "";
     private String currentFen;
     private volatile int multiPv = 3;
+    private volatile int depthLimit;
+    private volatile int threads = 2;
+    private volatile int hashMb = 32;
     private int appliedMultiPv = -1;
+    private int appliedThreads = -1;
+    private int appliedHash = -1;
     private Listener listener;
 
     static synchronized Engine get() {
@@ -71,13 +76,33 @@ final class Engine {
         synchronized (lock) {
             if (next == multiPv) return;
             multiPv = next;
-            if (currentFen != null) {
-                lastFen = "";
-                pending = currentFen;
-                if (worker == null) startWorker();
-                else lock.notifyAll();
-            }
+            research();
         }
+    }
+
+    /**
+     * Depth cap (0 = the 0.9 s movetime), thread count and hash size in MB.
+     * Called from the settings drawer; re-searches the current position.
+     */
+    void setConfig(int depth, int threadCount, int hashSize) {
+        int d = Math.max(0, Math.min(30, depth));
+        int t = Math.max(1, Math.min(8, threadCount));
+        int h = Math.max(8, Math.min(512, hashSize));
+        synchronized (lock) {
+            if (d == depthLimit && t == threads && h == hashMb) return;
+            depthLimit = d;
+            threads = t;
+            hashMb = h;
+            research();
+        }
+    }
+
+    private void research() {
+        if (currentFen == null) return;
+        lastFen = "";
+        pending = currentFen;
+        if (worker == null) startWorker();
+        else lock.notifyAll();
     }
 
     void request(final String fen) {
@@ -136,6 +161,14 @@ final class Engine {
                     send("setoption name MultiPV value " + count);
                     appliedMultiPv = count;
                 }
+                if (threads != appliedThreads) {
+                    send("setoption name Threads value " + threads);
+                    appliedThreads = threads;
+                }
+                if (hashMb != appliedHash) {
+                    send("setoption name Hash value " + hashMb);
+                    appliedHash = hashMb;
+                }
                 Result result = search(fen, count);
                 if (result == null) {
                     emit(null, null, "Engine berhenti");
@@ -174,8 +207,10 @@ final class Engine {
 
         send("uci");
         if (!readUntil("uciok")) return false;
-        send("setoption name Threads value 2");
-        send("setoption name Hash value 32");
+        appliedThreads = threads;
+        appliedHash = hashMb;
+        send("setoption name Threads value " + threads);
+        send("setoption name Hash value " + hashMb);
         int count = multiPv;
         send("setoption name MultiPV value " + count);
         appliedMultiPv = count;
@@ -193,7 +228,7 @@ final class Engine {
 
     private Result search(String fen, int count) throws Exception {
         send("position fen " + fen);
-        send("go movetime 900");
+        send(depthLimit > 0 ? "go depth " + depthLimit : "go movetime 900");
 
         boolean white = whiteToMove(fen);
         Result result = new Result(count);

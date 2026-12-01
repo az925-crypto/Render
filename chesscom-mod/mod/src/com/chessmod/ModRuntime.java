@@ -129,6 +129,25 @@ final class ModRuntime {
             arrow = new ArrowView(a);
             panel.setSide(arrow.isFlipped());
             Engine.get().setMultiPv(panel.getMultiPv());
+            Engine.get().setConfig(panel.getDepth(), panel.getThreads(), panel.getHash());
+
+            panel.setEngineAction(new Panel.EngineAction() {
+                @Override
+                public void onEngine(int depth, int threads, int hash) {
+                    Engine.get().setConfig(depth, threads, hash);
+                }
+            });
+            panel.setHideAction(new Panel.HideAction() {
+                @Override
+                public void onHidden(boolean hidden) {
+                    if (arrow == null) return;
+                    arrow.setSuppressed(hidden);
+                    if (!hidden && activity != null && board != null) {
+                        View decor = activity.getWindow().getDecorView();
+                        if (decor instanceof ViewGroup) arrow.placeOver(board, (ViewGroup) decor);
+                    }
+                }
+            });
 
             panel.setSideAction(new Panel.SideAction() {
                 @Override
@@ -189,6 +208,7 @@ final class ModRuntime {
             if (arrow != null) {
                 arrow.attach(group);
                 arrow.placeOver(found, group);
+                arrow.setSuppressed(panel.isHidden());
             }
             panel.attach(group);
         }

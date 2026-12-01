@@ -1,4 +1,4 @@
-# Chess.com In-App Engine Patcher v2.1
+# Chess.com In-App Engine Patcher v2.2
 
 A single-file patcher for your own chess.com split bundle. It injects a
 Stockfish 19 panel **inside** the app, so there is no screen capture and no
@@ -10,6 +10,15 @@ compared with the best move: blue = best, green = as good, grey = playable, red
 The panel is now Graphite Dark: a White/Black switch, a 2dp eval bar, a
 tap-to-filter step list, a settings drawer (1–5 arrows, solid/glass background,
 credits) and a minimize button that keeps only the header and the best score.
+
+v2.2 adds engine settings to that drawer: depth cap (Auto, 12–24), CPU threads
+(1/2/4) and hash size (16/64/128 MB). A new "Sembunyikan panel" action replaces
+the card with a small translucent bubble; tapping the bubble restores the panel
+and the arrows.
+
+`--clone` patches the bundle under a second package id (`com.chess.mod`, label
+"Chess Mod") so the mod and the official chess.com app can be installed at the
+same time. The original install is left untouched.
 
 ## Assets
 

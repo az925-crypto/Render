@@ -103,9 +103,10 @@ jobs:
           TAG="chesscom-mod-v1.0.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/chesscom-mod.sh build/libstockfish.so --clobber
-            gh release edit "$TAG" --notes-file docs/release-notes.md
+            gh release edit "$TAG" --notes-file docs/release-notes.md \
+              --title "Chess.com In-App Engine Patcher v2.2"
           else
             gh release create "$TAG" dist/chesscom-mod.sh build/libstockfish.so \
-              --title "Chess.com In-App Engine Patcher v1.0.0" \
+              --title "Chess.com In-App Engine Patcher v2.2" \
               --notes-file docs/release-notes.md
           fi

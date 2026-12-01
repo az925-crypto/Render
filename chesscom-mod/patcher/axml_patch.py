@@ -263,7 +263,91 @@ class Manifest:
         return bytes(out)
 
 
-def patch(raw, class_name, authority, strip_split_types):
+def _manifest_package(manifest):
+    for c in manifest.chunks:
+        if c.type != RES_XML_START_ELEMENT or manifest.element_name(c) != "manifest":
+            continue
+        for a in manifest.attributes(c):
+            if manifest.pool.get(a["name"]) == "package":
+                return manifest.pool.get(a["data"])
+    return None
+
+
+def rename_package(raw, new_package, new_label=None):
+    """Give the bundle a second package id so it installs beside the original.
+
+    Only identifiers that the OS treats globally are touched: the manifest
+    package, provider authorities, custom permission names, task affinities and
+    instrumentation targets. Java class names stay as they are.
+    """
+    manifest = Manifest(raw)
+    old_package = _manifest_package(manifest)
+    if not old_package:
+        raise ValueError("manifest has no package attribute")
+    known = [manifest.pool.get(i) for i in range(manifest.pool.string_count)]
+    index = {value: i for i, value in enumerate(known)}
+    extras = []
+
+    def intern(value):
+        found = index.get(value)
+        if found is None:
+            found = len(known) + len(extras)
+            extras.append(value)
+            index[value] = found
+        return found
+
+    def rename(value):
+        if value == old_package:
+            return new_package
+        if value.startswith(old_package + "."):
+            return new_package + value[len(old_package):]
+        return value
+
+    chunks = list(manifest.chunks)
+    for i, c in enumerate(chunks):
+        if c.type != RES_XML_START_ELEMENT:
+            continue
+        element = manifest.element_name(c)
+        out = []
+        dirty = False
+        for a in manifest.attributes(c):
+            name = manifest.pool.get(a["name"])
+            value = manifest.pool.get(a["data"]) if a["type"] == TYPE_STRING else None
+            new_value = value
+            if element == "application" and name == "label" and new_label:
+                new_value = new_label
+            elif value is not None:
+                if element == "manifest" and name == "package":
+                    new_value = rename(value)
+                elif name == "authorities":
+                    new_value = ";".join(rename(part) for part in value.split(";"))
+                elif name in ("permission", "readPermission", "writePermission",
+                              "taskAffinity"):
+                    new_value = rename(value)
+                elif name in ("name", "targetPackage") and element in (
+                        "permission", "uses-permission", "uses-permission-sdk-23",
+                        "permission-tree", "permission-group", "instrumentation"):
+                    new_value = rename(value)
+            if new_value != value:
+                a = dict(a)
+                a["raw"] = intern(new_value)
+                a["data"] = a["raw"]
+                a["type"] = TYPE_STRING
+                dirty = True
+            out.append(a)
+        if dirty:
+            chunks[i] = Chunk(Manifest.build_start_element(
+                u32(c.raw, 8), u32(c.raw, 20), i32(c.raw, 16), out))
+    if extras:
+        chunks[manifest.pool_index] = Chunk(manifest.pool.with_extra(extras))
+    rebuilt = Manifest(manifest.header + b"".join(c.raw for c in chunks))
+    return rebuilt.serialize()
+
+
+def patch(raw, class_name, authority, strip_split_types, clone_package=None,
+          clone_label=None):
+    if clone_package:
+        raw = rename_package(raw, clone_package, clone_label)
     manifest = Manifest(raw)
     chunks = manifest.chunks
     if strip_split_types:
@@ -288,6 +372,8 @@ def verify(raw, class_name, authority):
         if name != "provider":
             continue
         attrs = {manifest.pool.get(a["name"]): a for a in manifest.attributes(c)}
+        if not {"name", "authorities", "exported", "enabled"} <= set(attrs):
+            continue
         if manifest.pool.get(attrs["name"]["data"]) != class_name:
             continue
         if manifest.pool.get(attrs["authorities"]["data"]) != authority:
@@ -302,7 +388,8 @@ def verify(raw, class_name, authority):
 # -- self test -----------------------------------------------------------
 def _build_fixture():
     strings = ["manifest", "application", "name", "requiredSplitTypes", "android",
-               "http://schemas.android.com/apk/res/android"]
+               "http://schemas.android.com/apk/res/android", "package", "com.chess",
+               "provider", "authorities", "com.chess.fileprovider", "label"]
     offsets, data = [], bytearray()
     for s in strings:
         offsets.append(len(data))
@@ -320,17 +407,32 @@ def _build_fixture():
     namespace += struct.pack("<IIII", 1, 0xFFFFFFFF, 4, 5)
 
     app_attr = {"ns": 5, "name": 3, "raw": 2, "type": TYPE_STRING, "data": 2}
+    label_attr = {"ns": 5, "name": 11, "raw": -1, "type": 0x01, "data": 0x7F0F0000}
+    package_attr = {"ns": -1, "name": 6, "raw": 7, "type": TYPE_STRING, "data": 7}
+    authority_attr = {"ns": 5, "name": 9, "raw": 10, "type": TYPE_STRING, "data": 10}
     chunks = (
         bytes(pool)
         + bytes(namespace)
-        + Manifest.build_start_element(2, 0, -1, [])
-        + Manifest.build_start_element(3, 1, -1, [app_attr])
-        + Manifest.build_end_element(4, 1)
+        + Manifest.build_start_element(2, 0, -1, [package_attr])
+        + Manifest.build_start_element(3, 1, -1, [app_attr, label_attr])
+        + Manifest.build_start_element(4, 8, -1, [authority_attr])
+        + Manifest.build_end_element(4, 8)
+        + Manifest.build_end_element(5, 1)
         + Manifest.build_end_element(5, 0)
     )
     raw = bytearray(struct.pack("<HHI", 0x0003, 8, 0) + chunks)
     struct.pack_into("<I", raw, 4, len(raw))
     return bytes(raw)
+
+
+def _attribute(manifest, element, name):
+    for c in manifest.chunks:
+        if c.type != RES_XML_START_ELEMENT or manifest.element_name(c) != element:
+            continue
+        for a in manifest.attributes(c):
+            if manifest.pool.get(a["name"]) == name:
+                return manifest.pool.get(a["data"])
+    return None
 
 
 def selftest():
@@ -344,6 +446,15 @@ def selftest():
             continue
         for a in stripped.attributes(c):
             assert stripped.pool.get(a["name"]) != "requiredSplitTypes", "attribute survived strip"
+
+    clone = Manifest(rename_package(raw, "com.chess.mod", "Chess Mod"))
+    assert _manifest_package(clone) == "com.chess.mod", "package not renamed"
+    assert _attribute(clone, "provider", "authorities") == "com.chess.mod.fileprovider", \
+        "authority not renamed"
+    assert _attribute(clone, "application", "label") == "Chess Mod", "label not replaced"
+    verify(patch(raw, "com.chessmod.ModProvider", "com.chess.mod.chessmod.init", False,
+                 clone_package="com.chess.mod", clone_label="Chess Mod"),
+           "com.chessmod.ModProvider", "com.chess.mod.chessmod.init")
     print("selftest OK")
 
 

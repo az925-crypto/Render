@@ -50,6 +50,7 @@ final class ArrowView extends View {
     private final int[] scores = new int[SLOTS];
     private int count;
     private int focus = -1;
+    private boolean suppressed;
     private boolean flipped;
 
     ArrowView(Context context) {
@@ -137,8 +138,15 @@ final class ArrowView extends View {
         }
     }
 
+    /** Hide the arrows together with the panel, without losing their moves. */
+    void setSuppressed(boolean value) {
+        suppressed = value;
+        setVisibility(value ? GONE : VISIBLE);
+    }
+
     /** Match the overlay to the board's current position inside the decor. */
     void placeOver(View board, ViewGroup decor) {
+        if (suppressed) return;
         if (board == null || !board.isShown()
                 || board.getWidth() <= 0 || board.getHeight() <= 0) {
             setVisibility(GONE);

@@ -13,10 +13,12 @@ re-signed with the same key. Install them with `adb install-multiple`.
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import sys
 import time
 import urllib.request
+import zipfile
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,10 +26,12 @@ sys.path.insert(0, HERE)
 
 import apkzip
 import apksign
-from axml_patch import RES_XML_START_ELEMENT, Manifest, patch
+from axml_patch import RES_XML_START_ELEMENT, Manifest, patch, rename_package
 
 PROVIDER_CLASS = "com.chessmod.ModProvider"
 PROVIDER_AUTHORITY = "com.chessmod.init"
+CLONE_PACKAGE = "com.chess.mod"
+CLONE_LABEL = "Chess Mod"
 STOCKFISH_NAME = "lib/arm64-v8a/libstockfish.so"
 STOCKFISH_SHA256 = "ffd8fc2004d3d19f9fdab95d84c92709aea92e8d3af405eda0b281b23cf1daf8"
 STOCKFISH_URL = ("https://github.com/az925-crypto/Render/releases/download/"
@@ -148,7 +152,7 @@ def dex_path():
 
 
 # -- build ---------------------------------------------------------------
-def build_base(base, out_path, dex, engine, strip_signatures):
+def build_base(base, out_path, dex, engine, strip_signatures, clone_package):
     with open(base, "rb") as fp:
         index = apkzip.parse(fp)
     names = [entry.name for entry in index.entries]
@@ -170,7 +174,10 @@ def build_base(base, out_path, dex, engine, strip_signatures):
     if android_boolean(raw, "extractNativeLibs") is False:
         fail("manifest chess.com mematikan extractNativeLibs; stockfish tidak bisa dijalankan")
 
-    patched = patch(raw, PROVIDER_CLASS, PROVIDER_AUTHORITY, False)
+    authority = PROVIDER_AUTHORITY if not clone_package else clone_package + ".chessmod.init"
+    patched = patch(raw, PROVIDER_CLASS, authority, False,
+                    clone_package=clone_package,
+                    clone_label=CLONE_LABEL if clone_package else None)
     additions = [(next_dex_name(names), dex, False)]
     replacements = {"AndroidManifest.xml": patched}
 
@@ -186,6 +193,21 @@ def build_base(base, out_path, dex, engine, strip_signatures):
     apkzip.verify(out_path)
 
 
+def build_split(split, out_path, clone_package):
+    if not clone_package:
+        apkzip.rewrite(split, out_path, drop=is_signature_file)
+        return
+    with zipfile.ZipFile(split) as source:
+        raw = source.read("AndroidManifest.xml")
+    renamed = rename_package(raw, clone_package)
+    apkzip.rewrite(split, out_path, drop=is_signature_file,
+                   replace={"AndroidManifest.xml": renamed})
+    with zipfile.ZipFile(out_path) as built:
+        package = package_name(built.read("AndroidManifest.xml"))
+    if package != clone_package:
+        fail("split %s tidak ikut berganti paket (%r)" % (os.path.basename(split), package))
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="chesscom-mod.sh",
@@ -194,9 +216,24 @@ def main(argv):
     parser.add_argument("--splits", help="folder or list of split_config*.apk files")
     parser.add_argument("--stockfish", help="arm64 stockfish binary (skips the download)")
     parser.add_argument("--out", default="chesscom-mod-out", help="output folder")
+    parser.add_argument("--clone", action="store_true",
+                        help="pasang berdampingan dengan chess.com asli "
+                             "(paket %s)" % CLONE_PACKAGE)
+    parser.add_argument("--package", help="id paket untuk --clone (default %s)"
+                        % CLONE_PACKAGE)
     parser.add_argument("--install", action="store_true", help="adb install after patching")
     parser.add_argument("--yes", action="store_true", help="do not ask before uninstalling")
     args = parser.parse_args(argv)
+
+    clone_package = None
+    if args.clone or args.package:
+        clone_package = args.package or CLONE_PACKAGE
+        if not re.match(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$", clone_package):
+            fail("id paket clone tidak valid: " + clone_package)
+        if clone_package == "com.chess":
+            fail("id paket clone tidak boleh com.chess")
+        if args.out == "chesscom-mod-out":
+            args.out = "chesscom-mod-clone-out"
 
     started = time.time()
     base = os.path.abspath(args.base)
@@ -218,13 +255,15 @@ def main(argv):
     log("base  : %s (%s)" % (os.path.basename(base), human(os.path.getsize(base))))
     log("splits: %d" % len(splits))
     log("engine: %s (%s)" % (os.path.basename(engine), human(len(engine_bytes))))
+    if clone_package:
+        log("clone : %s (chess.com asli tetap bisa dipasang)" % clone_package)
 
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     base_out = os.path.join(out, "base.apk")
 
     log("menulis base + dex + stockfish")
-    build_base(base, base_out, dex, engine_bytes, is_signature_file)
+    build_base(base, base_out, dex, engine_bytes, is_signature_file, clone_package)
 
     log("menandatangani base.apk")
     apksign.sign(base_out, KEY, CERT, PUBLIC)
@@ -232,7 +271,7 @@ def main(argv):
     outputs = [base_out]
     for split in splits:
         target = os.path.join(out, os.path.basename(split))
-        apkzip.rewrite(split, target, drop=is_signature_file)
+        build_split(split, target, clone_package)
         apksign.sign(target, KEY, CERT, PUBLIC)
         outputs.append(target)
         log("  + %s" % os.path.basename(target))
@@ -242,20 +281,27 @@ def main(argv):
     log("selesai dalam %.1f detik" % (time.time() - started))
     log("output: " + out)
     print()
-    print("Pasang (versi asli harus dilepas dulu karena beda tanda tangan):")
-    print("  adb uninstall com.chess")
-    print("  adb install-multiple %s" % " ".join(os.path.basename(p) for p in outputs))
+    if clone_package:
+        print("Clone %s bisa dipasang berdampingan dengan chess.com asli." % clone_package)
+        print("  adb install-multiple %s" % " ".join(os.path.basename(p) for p in outputs))
+        print("  adb uninstall %s   # hanya untuk menghapus clone" % clone_package)
+    else:
+        print("Pasang (versi asli harus dilepas dulu karena beda tanda tangan):")
+        print("  adb uninstall com.chess")
+        print("  adb install-multiple %s" % " ".join(os.path.basename(p) for p in outputs))
     print()
     print("Alternatif di HP: buka folder output dengan SAI / split installer.")
 
     if args.install:
         if not args.yes:
-            answer = input("Lepas chess.com dan pasang versi mod? [y/N] ").strip().lower()
+            answer = input("Pasang %s sekarang? [y/N] "
+                           % (clone_package or "versi mod")).strip().lower()
             if answer != "y":
                 log("dibatalkan")
                 return 0
         import subprocess
-        subprocess.call(["adb", "uninstall", "com.chess"])
+        if clone_package is None:
+            subprocess.call(["adb", "uninstall", "com.chess"])
         result = subprocess.call(["adb", "install-multiple"] + outputs)
         if result != 0:
             fail("adb install-multiple gagal (kode %d)" % result)
