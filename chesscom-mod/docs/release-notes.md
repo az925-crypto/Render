@@ -2,7 +2,8 @@
 
 A single-file patcher for your own chess.com split bundle. It injects a
 Stockfish 19 panel **inside** the app, so there is no screen capture and no
-draw-over-apps permission.
+draw-over-apps permission. The best engine line is also drawn as an arrow on
+the board; the `↕` button in the panel flips the arrow when playing as black.
 
 ## Assets
 

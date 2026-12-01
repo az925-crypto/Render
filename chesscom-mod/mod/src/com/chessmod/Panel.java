@@ -25,6 +25,7 @@ final class Panel {
 
     private ViewGroup attachedTo;
     private boolean collapsed;
+    private Runnable flipAction;
 
     Panel(Activity activity) {
         density = activity.getResources().getDisplayMetrics().density;
@@ -40,6 +41,10 @@ final class Panel {
         root.setBackground(background);
         root.setElevation(dp(8));
 
+        LinearLayout headerRow = new LinearLayout(activity);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView header = new TextView(activity);
         header.setText("\u265e  Engine");
         header.setTextColor(Color.argb(235, 255, 255, 255));
@@ -47,7 +52,24 @@ final class Panel {
         header.setTypeface(null, 1);
         header.setPadding(0, dp(2), 0, dp(4));
         header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        root.addView(header, new LinearLayout.LayoutParams(
+        headerRow.addView(header, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView flip = new TextView(activity);
+        flip.setText("\u2195");
+        flip.setTextColor(Color.argb(220, 255, 255, 255));
+        flip.setTextSize(15);
+        flip.setPadding(dp(8), dp(2), dp(2), dp(4));
+        flip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (flipAction != null) flipAction.run();
+            }
+        });
+        headerRow.addView(flip, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        root.addView(headerRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         status = new TextView(activity);
@@ -74,7 +96,7 @@ final class Panel {
         root.addView(body, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        header.setOnTouchListener(new View.OnTouchListener() {
+        headerRow.setOnTouchListener(new View.OnTouchListener() {
             private float downX, downY;
             private int startLeft, startTop;
             private boolean dragging;
@@ -109,6 +131,10 @@ final class Panel {
                 }
             }
         });
+    }
+
+    void setFlipAction(Runnable action) {
+        flipAction = action;
     }
 
     private void toggle() {

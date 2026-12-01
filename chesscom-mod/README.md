@@ -28,6 +28,9 @@ decompiled or rebuilt.
 - The provider's `onCreate()` runs at process start, before any activity, so it
   can register lifecycle callbacks and attach the panel to whichever activity
   later shows a `ChessBoardView`.
+- A transparent `ArrowView` is laid exactly over the board and draws the first
+  engine line as an arrow. The small `↕` button in the panel header flips the
+  board mapping when you play as black.
 - `getPositionWithPremoves()` (falling back to `getPosition`/`getBoard` and any
   no-argument accessor returning a FEN) is called by reflection. A renamed
   method only disables the panel; it cannot crash chess.com.

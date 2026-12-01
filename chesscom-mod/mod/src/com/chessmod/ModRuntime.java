@@ -26,6 +26,7 @@ final class ModRuntime {
     private static Activity activity;
     private static View board;
     private static Panel panel;
+    private static ArrowView arrow;
     private static String lastFen = "";
     private static int attempts;
 
@@ -50,6 +51,10 @@ final class ModRuntime {
                 main.removeCallbacks(attachTask);
                 main.removeCallbacks(tickTask);
                 if (panel != null) panel.detach();
+                if (arrow != null) {
+                    arrow.detach();
+                    arrow.setMove(null);
+                }
                 activity = null;
                 board = null;
             }
@@ -103,14 +108,34 @@ final class ModRuntime {
             }
             if (panel == null) {
                 panel = new Panel(a);
+                arrow = new ArrowView(a);
+                panel.setFlipAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (arrow == null) return;
+                        boolean flipped = arrow.toggleFlip();
+                        if (panel != null) {
+                            panel.setStatus(flipped ? "panah: hitam di bawah" : "panah: putih di bawah");
+                        }
+                    }
+                });
                 Engine.get().setListener(new Engine.Listener() {
                     @Override
-                    public void onResult(String[] lines, String note) {
+                    public void onResult(String fen, String[] lines, String bestMove, String note) {
+                        if (fen != null && !fen.equals(lastFen)) return;
                         if (panel != null) panel.setLines(lines, note);
+                        if (arrow != null) arrow.setMove(bestMove);
                     }
                 });
             }
-            if (decor instanceof ViewGroup) panel.attach((ViewGroup) decor);
+            if (decor instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) decor;
+                if (arrow != null) {
+                    arrow.attach(group);
+                    arrow.placeOver(found, group);
+                }
+                panel.attach(group);
+            }
             main.removeCallbacks(tickTask);
             main.post(tickTask);
         }
@@ -123,6 +148,10 @@ final class ModRuntime {
             // would otherwise re-post itself after the activity is gone.
             if (activity == null) return;
             try {
+                View decor = activity.getWindow().getDecorView();
+                if (arrow != null && board != null && decor instanceof ViewGroup) {
+                    arrow.placeOver(board, (ViewGroup) decor);
+                }
                 String fen = PositionReader.read(board);
                 if (fen != null) {
                     if (!fen.equals(lastFen)) {
@@ -132,6 +161,7 @@ final class ModRuntime {
                             panel.setStatus(side + " jalan · mencari…");
                             panel.setLines(null, null);
                         }
+                        if (arrow != null) arrow.setMove(null);
                         Engine.get().request(fen);
                     }
                 } else if (panel != null && lastFen.isEmpty()) {

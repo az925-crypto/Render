@@ -50,6 +50,13 @@ jobs:
           cp build/dex/classes.dex patcher/classes.dex
           ls -l patcher/classes.dex
 
+      - name: Arrow geometry test
+        run: |
+          mkdir -p build/test
+          javac -d build/test mod/src/com/chessmod/BoardGeometry.java \
+            tests/ArrowGeometryTest.java
+          java -cp build/test com.chessmod.ArrowGeometryTest
+
       - name: Self-test (AXML, zip, v2 signature)
         run: python3 patcher/selftest.py
 
@@ -92,6 +99,7 @@ jobs:
           TAG="chesscom-mod-v1.0.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/chesscom-mod.sh build/libstockfish.so --clobber
+            gh release edit "$TAG" --notes-file docs/release-notes.md
           else
             gh release create "$TAG" dist/chesscom-mod.sh build/libstockfish.so \
               --title "Chess.com In-App Engine Patcher v1.0.0" \

@@ -17,7 +17,7 @@ import java.util.Locale;
 final class Engine {
 
     interface Listener {
-        void onResult(String[] lines, String note);
+        void onResult(String fen, String[] lines, String bestMove, String note);
     }
 
     private static final int MULTIPV = 3;
@@ -31,6 +31,7 @@ final class Engine {
     private final Object lock = new Object();
     private String pending;
     private String lastFen = "";
+    private String bestMove;
     private Listener listener;
 
     static synchronized Engine get() {
@@ -81,7 +82,7 @@ final class Engine {
     private void loop() {
         try {
             if (!boot()) {
-                emit(null, "stockfish tidak bisa dijalankan");
+                emit(null, null, null, "stockfish tidak bisa dijalankan");
                 return;
             }
             while (true) {
@@ -93,14 +94,14 @@ final class Engine {
                 }
                 String[] lines = search(fen);
                 if (lines == null) {
-                    emit(null, "engine berhenti");
+                    emit(null, null, null, "engine berhenti");
                     return;
                 }
-                emit(lines, null);
+                emit(fen, lines, bestMove, null);
             }
         } catch (Throwable t) {
             L.w("engine", t);
-            emit(null, "engine error");
+            emit(null, null, null, "engine error");
         } finally {
             synchronized (lock) {
                 worker = null;
@@ -139,6 +140,7 @@ final class Engine {
     }
 
     private String[] search(String fen) throws Exception {
+        bestMove = null;
         send("position fen " + fen);
         send("go movetime 900");
 
@@ -167,8 +169,10 @@ final class Engine {
             }
             if (index >= 0 && index < MULTIPV && move != null) {
                 lines[index] = (index + 1) + ".  " + move + "   " + score;
+                if (index == 0) bestMove = move;
             }
         }
+        if (lines[0] == null) bestMove = null;
         return lines;
     }
 
@@ -187,14 +191,14 @@ final class Engine {
         }
     }
 
-    private void emit(final String[] lines, final String note) {
+    private void emit(final String fen, final String[] lines, final String best, final String note) {
         if (listener == null) return;
         final Listener l = listener;
         ModRuntime.post(new Runnable() {
             @Override
             public void run() {
                 try {
-                    l.onResult(lines, note);
+                    l.onResult(fen, lines, best, note);
                 } catch (Throwable t) {
                     L.w("listener", t);
                 }
