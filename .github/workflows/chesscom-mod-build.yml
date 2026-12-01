@@ -54,8 +54,10 @@ jobs:
         run: |
           mkdir -p build/test
           javac -d build/test mod/src/com/chessmod/BoardGeometry.java \
-            tests/ArrowGeometryTest.java
+            mod/src/com/chessmod/ArrowColor.java tests/ArrowGeometryTest.java \
+            tests/ArrowColorTest.java
           java -cp build/test com.chessmod.ArrowGeometryTest
+          java -cp build/test com.chessmod.ArrowColorTest
 
       - name: Self-test (AXML, zip, v2 signature)
         run: python3 patcher/selftest.py

@@ -23,9 +23,15 @@ final class Panel {
     private final LinearLayout body;
     private final float density;
 
+    interface RowAction {
+        void onRow(int index);
+    }
+
     private ViewGroup attachedTo;
     private boolean collapsed;
     private Runnable flipAction;
+    private RowAction rowAction;
+    private int focused = -1;
 
     Panel(Activity activity) {
         density = activity.getResources().getDisplayMetrics().density;
@@ -83,12 +89,19 @@ final class Panel {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, dp(4), 0, 0);
         for (int i = 0; i < rows.length; i++) {
+            final int index = i;
             TextView row = new TextView(activity);
             row.setText("—");
             row.setTextColor(Color.argb(240, 232, 234, 237));
             row.setTextSize(12);
             row.setTypeface(android.graphics.Typeface.MONOSPACE);
-            row.setPadding(0, dp(3), 0, dp(3));
+            row.setPadding(dp(4), dp(3), dp(4), dp(3));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (rowAction != null) rowAction.onRow(index);
+                }
+            });
             rows[i] = row;
             body.addView(row, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -137,6 +150,18 @@ final class Panel {
         flipAction = action;
     }
 
+    void setRowAction(RowAction action) {
+        rowAction = action;
+    }
+
+    void setFocus(int index) {
+        focused = index;
+        for (int i = 0; i < rows.length; i++) {
+            rows[i].setBackgroundColor(i == focused
+                    ? Color.argb(46, 255, 255, 255) : Color.TRANSPARENT);
+        }
+    }
+
     private void toggle() {
         collapsed = !collapsed;
         body.setVisibility(collapsed ? View.GONE : View.VISIBLE);
@@ -167,7 +192,7 @@ final class Panel {
         status.setText(text);
     }
 
-    void setLines(String[] lines, String note) {
+    void setLines(String[] lines, int[] colors, String note) {
         int shown = 0;
         for (int i = 0; i < rows.length; i++) {
             String value = lines != null && i < lines.length ? lines[i] : null;
@@ -177,10 +202,15 @@ final class Panel {
             } else {
                 rows[i].setVisibility(View.VISIBLE);
                 rows[i].setText(value);
+                rows[i].setTextColor(colors != null && i < colors.length
+                        ? colors[i] : Color.argb(240, 232, 234, 237));
                 shown++;
             }
         }
-        if (shown == 0 && note != null) setStatus(note);
+        if (shown == 0) {
+            setFocus(-1);
+            if (note != null) setStatus(note);
+        }
     }
 
     private int dp(int value) {

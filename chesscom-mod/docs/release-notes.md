@@ -2,8 +2,11 @@
 
 A single-file patcher for your own chess.com split bundle. It injects a
 Stockfish 19 panel **inside** the app, so there is no screen capture and no
-draw-over-apps permission. The best engine line is also drawn as an arrow on
-the board; the `↕` button in the panel flips the arrow when playing as black.
+draw-over-apps permission. The three best engine lines are drawn as arrows on
+the board, labelled `#1`, `#2`, `#3` at the tip. The colour tells you how good a
+line is compared with the best move: blue = best, green = as good, amber =
+playable, red = a mistake. Tap a row in the panel to show only that arrow, tap
+again for all three. The `↕` button flips the board when playing as black.
 
 ## Assets
 

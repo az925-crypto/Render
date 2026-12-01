@@ -27,6 +27,7 @@ final class ModRuntime {
     private static View board;
     private static Panel panel;
     private static ArrowView arrow;
+    private static int focus = -1;
     private static String lastFen = "";
     private static int attempts;
 
@@ -53,8 +54,9 @@ final class ModRuntime {
                 if (panel != null) panel.detach();
                 if (arrow != null) {
                     arrow.detach();
-                    arrow.setMove(null);
+                    arrow.setMoves(null, null);
                 }
+                focus = -1;
                 activity = null;
                 board = null;
             }
@@ -119,12 +121,29 @@ final class ModRuntime {
                         }
                     }
                 });
+                panel.setRowAction(new Panel.RowAction() {
+                    @Override
+                    public void onRow(int index) {
+                        if (arrow == null || panel == null) return;
+                        focus = focus == index ? -1 : index;
+                        arrow.setFocus(focus);
+                        panel.setFocus(focus);
+                        panel.setStatus(focus < 0
+                                ? "semua panah"
+                                : "panah #" + (focus + 1) + " saja · tap lagi");
+                    }
+                });
                 Engine.get().setListener(new Engine.Listener() {
                     @Override
-                    public void onResult(String fen, String[] lines, String bestMove, String note) {
+                    public void onResult(String fen, Engine.Result result, String note) {
                         if (fen != null && !fen.equals(lastFen)) return;
-                        if (panel != null) panel.setLines(lines, note);
-                        if (arrow != null) arrow.setMove(bestMove);
+                        if (arrow != null) arrow.setMoves(
+                                result == null ? null : result.moves,
+                                result == null ? null : result.scores);
+                        if (panel != null) {
+                            panel.setLines(result == null ? null : result.lines,
+                                    arrow == null ? null : arrow.lineColors(), note);
+                        }
                     }
                 });
             }
@@ -159,9 +178,11 @@ final class ModRuntime {
                         String side = "w".equals(PositionReader.sideToMove(fen)) ? "putih" : "hitam";
                         if (panel != null) {
                             panel.setStatus(side + " jalan · mencari…");
-                            panel.setLines(null, null);
+                            panel.setLines(null, null, null);
+                            panel.setFocus(-1);
                         }
-                        if (arrow != null) arrow.setMove(null);
+                        if (arrow != null) arrow.setMoves(null, null);
+                        focus = -1;
                         Engine.get().request(fen);
                     }
                 } else if (panel != null && lastFen.isEmpty()) {
