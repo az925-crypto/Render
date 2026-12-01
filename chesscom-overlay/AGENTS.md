@@ -17,7 +17,7 @@ distributed.
 
 - No chess.com account automation, move injection, auto-play or networking.
 - No reading chess.com's private storage, window text or process memory.
-- No Play Store release. The output is a debug-signed analysis tool.
+- No Play Store release. The output is a self-signed sideload analysis tool.
 - No copying chess.com or Chessis code, artwork, models or resources.
 
 ## Hard invariants
@@ -25,9 +25,12 @@ distributed.
 1. **Isolation** — everything lives under `chesscom-overlay/`; the only file
    outside it is `.github/workflows/chesscom-overlay-build.yml`. Never edit the
    root `README.md`, `catur-mod-menu/` or the existing workflow.
-2. **No APKs in git** — the build artifact is `chesscom-overlay-debug-apk`
-   from Actions. `*.apk`, `app/build/` and
-   `app/src/main/jniLibs/arm64-v8a/libstockfish.so` stay ignored.
+2. **No APKs in git** — the public delivery is `app-release.apk` on the
+   `chesscom-overlay-v1.0.0` GitHub Release; the debug APK remains the
+   `chesscom-overlay-debug-apk` Actions artifact. `*.apk`, `app/build/` and
+   `app/src/main/jniLibs/arm64-v8a/libstockfish.so` stay ignored. The only
+   committed key material is the intentionally public
+   `keystore/chesscom-overlay.jks`; never add a private/Play key.
 3. **No network permission** — `AndroidManifest.xml` must not gain `INTERNET`.
    The only network access in this project is the CI download of Stockfish.
 4. **No JNI shim** — the engine is an executable packaged as a `.so`, run with
@@ -84,16 +87,18 @@ visual board; a wrong right is worse than a missing one.
   Actions compiles and packages the APK.
 - **CI**: push a branch and follow
   `.github/workflows/chesscom-overlay-build.yml`. A change is not done until
-  the workflow is green and the artifact contains `app-debug.apk`.
+  the workflow is green, the release APK passes `apksigner verify`, and the
+  `app-release.apk` asset is on the GitHub Release.
 - **Fast local check** (light, no Android SDK):
   `python3 scripts/check_cv_assets.py`. It must print
   `PASS: 64/64 squares match the start position`.
-- **On device**: install the artifact, run the in-app **Self test**, then a bot
-  game. Report the panel text and the detected FEN if something is off.
+- **On device**: install `app-release.apk`, run the in-app **Self test**, then
+  a bot game. Report the panel text and the detected FEN if something is off.
 
 ## Definition of done
 
-1. `:app:assembleDebug` is green in Actions.
+1. `:app:assembleDebug` and `:app:assembleRelease` are green in Actions, and
+   the release asset is published.
 2. `scripts/check_cv_assets.py` passes.
 3. README and this file still describe the code (no stale constants).
 4. The global review gates have run: security, bug and performance reviewers

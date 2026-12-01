@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,15 +50,38 @@ jobs:
             python3 -m pip install --quiet --break-system-packages pillow
           python3 scripts/check_cv_assets.py
 
-      - name: Build debug APK
+      - name: Build debug and release APKs
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK artifact
+      - name: Verify release signature
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose --print-certs \
+            app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: chesscom-overlay-debug-apk
           path: chesscom-overlay/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish signed APK to GitHub Releases
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/chesscom-overlay' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="chesscom-overlay-v1.0.0"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Chess.com Overlay v1.0.0" \
+              --notes-file docs/release-notes.md \
+              --latest
+          fi

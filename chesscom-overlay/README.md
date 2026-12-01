@@ -46,17 +46,26 @@ in the status panel instead of pretending to analyse.
 
 ## Install
 
-Download the `chesscom-overlay-debug-apk` artifact from a successful
-[Actions run](https://github.com/az925-crypto/Render/actions/workflows/chesscom-overlay-build.yml),
-then:
+Download **`app-release.apk`** from
+[Releases](https://github.com/az925-crypto/Render/releases/latest) — a direct
+APK, no zip to extract. Then:
 
 ```bash
-adb install -r app-debug.apk
+adb install -r app-release.apk
 # or
-bash scripts/install_mod.sh path/to/app-debug.apk
+bash scripts/install_mod.sh app-release.apk
 ```
 
-The APK is debug-signed. It is not a Play Store build.
+The release is signed with the repository's public key (see
+`keystore/README.md`), so newer builds install over older ones. If you
+previously installed the debug artifact, uninstall it once:
+
+```bash
+adb uninstall com.chesscom.overlay
+adb install app-release.apk
+```
+
+This is a sideload build, not a Play Store upload.
 
 ## Use
 
@@ -93,8 +102,11 @@ screen capture.
 1. sets up JDK 17 and Android SDK 35;
 2. downloads Stockfish 19 and verifies both SHA-256 hashes;
 3. runs the headless CV asset check;
-4. builds `:app:assembleDebug`;
-5. uploads `chesscom-overlay-debug-apk`.
+4. builds `:app:assembleDebug` and `:app:assembleRelease`;
+5. verifies the release APK signature with `apksigner`;
+6. publishes `app-release.apk` to the `chesscom-overlay-v1.0.0` GitHub
+   Release;
+7. uploads the debug APK as `chesscom-overlay-debug-apk`.
 
 APKs are never committed.
 
@@ -103,10 +115,13 @@ APKs are never committed.
 ```bash
 cd chesscom-overlay
 bash engine/fetch_stockfish.sh          # ~97 MB, git-ignored
-./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease          # signed app-release.apk
+./gradlew :app:assembleDebug            # app-debug.apk
 ```
 
 `ANDROID_HOME` must point at an SDK with platform 35 and build-tools 35.0.0.
+The release signing key and its (public) passwords are documented in
+[`keystore/README.md`](keystore/README.md).
 
 ## Architecture
 

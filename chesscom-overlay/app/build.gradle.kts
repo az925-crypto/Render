@@ -18,9 +18,23 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // Public, intentionally committed signing key for this sideload
+            // tool. It is not a secret: reproducible updates and a simple
+            // GitHub Release matter more here, and the app has no INTERNET
+            // permission. Never reuse this key for anything else.
+            storeFile = rootProject.file("keystore/chesscom-overlay.jks")
+            storePassword = "chesscom-overlay"
+            keyAlias = "chesscom-overlay"
+            keyPassword = "chesscom-overlay"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
