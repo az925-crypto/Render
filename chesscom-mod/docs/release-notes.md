@@ -1,12 +1,15 @@
-# Chess.com In-App Engine Patcher v1.0.0
+# Chess.com In-App Engine Patcher v2.1
 
 A single-file patcher for your own chess.com split bundle. It injects a
 Stockfish 19 panel **inside** the app, so there is no screen capture and no
-draw-over-apps permission. The three best engine lines are drawn as arrows on
-the board, labelled `#1`, `#2`, `#3` at the tip. The colour tells you how good a
-line is compared with the best move: blue = best, green = as good, amber =
-playable, red = a mistake. Tap a row in the panel to show only that arrow, tap
-again for all three. The `↕` button flips the board when playing as black.
+draw-over-apps permission. Up to five engine lines are drawn as arrows on the
+board, labelled `#1`..`#5` at the tip. The colour tells you how good a line is
+compared with the best move: blue = best, green = as good, grey = playable, red
+= a mistake.
+
+The panel is now Graphite Dark: a White/Black switch, a 2dp eval bar, a
+tap-to-filter step list, a settings drawer (1–5 arrows, solid/glass background,
+credits) and a minimize button that keeps only the header and the best score.
 
 ## Assets
 

@@ -6,10 +6,10 @@ package com.chessmod;
  */
 final class ArrowColor {
 
-    static final int BEST = 0xFF4285F4;
-    static final int GOOD = 0xFF34A85C;
-    static final int OK = 0xFFECA020;
-    static final int BAD = 0xFFDC443C;
+    static final int BEST = 0xFF38BDF8;
+    static final int GOOD = 0xFF4CC38A;
+    static final int OK = 0xFF85858B;
+    static final int BAD = 0xFFE5484D;
 
     static int forRank(int rank, int deltaCp) {
         if (rank == 0) return BEST;

@@ -29,6 +29,7 @@ final class ModRuntime {
     private static ArrowView arrow;
     private static int focus = -1;
     private static String lastFen = "";
+    private static String sideLabel = "Menunggu posisi";
     private static int attempts;
 
     static void start(Context context) {
@@ -51,10 +52,14 @@ final class ModRuntime {
                 if (activity != a) return;
                 main.removeCallbacks(attachTask);
                 main.removeCallbacks(tickTask);
-                if (panel != null) panel.detach();
+                if (panel != null) {
+                    panel.detach();
+                    panel.setFocus(-1);
+                }
                 if (arrow != null) {
                     arrow.detach();
                     arrow.setMoves(null, null);
+                    arrow.setFocus(-1);
                 }
                 focus = -1;
                 activity = null;
@@ -94,71 +99,102 @@ final class ModRuntime {
         public void run() {
             Activity a = activity;
             if (a == null || a.isFinishing()) return;
-            View decor = a.getWindow().getDecorView();
-            View found = PositionReader.findBoard(decor);
-            if (found == null) {
-                if (++attempts < MAX_ATTACH_ATTEMPTS) {
-                    main.postDelayed(this, 500);
-                } else {
-                    L.i("no board view found");
-                }
-                return;
+            try {
+                attachNow(a, this);
+            } catch (Throwable t) {
+                // A broken lookup or panel layout must never take chess.com down.
+                L.w("attach", t);
+                if (++attempts < MAX_ATTACH_ATTEMPTS) main.postDelayed(this, 1000);
             }
-            if (found != board) {
-                board = found;
-                L.i("board view " + found.getClass().getName());
-            }
-            if (panel == null) {
-                panel = new Panel(a);
-                arrow = new ArrowView(a);
-                panel.setFlipAction(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (arrow == null) return;
-                        boolean flipped = arrow.toggleFlip();
-                        if (panel != null) {
-                            panel.setStatus(flipped ? "panah: hitam di bawah" : "panah: putih di bawah");
-                        }
-                    }
-                });
-                panel.setRowAction(new Panel.RowAction() {
-                    @Override
-                    public void onRow(int index) {
-                        if (arrow == null || panel == null) return;
-                        focus = focus == index ? -1 : index;
-                        arrow.setFocus(focus);
-                        panel.setFocus(focus);
-                        panel.setStatus(focus < 0
-                                ? "semua panah"
-                                : "panah #" + (focus + 1) + " saja · tap lagi");
-                    }
-                });
-                Engine.get().setListener(new Engine.Listener() {
-                    @Override
-                    public void onResult(String fen, Engine.Result result, String note) {
-                        if (fen != null && !fen.equals(lastFen)) return;
-                        if (arrow != null) arrow.setMoves(
-                                result == null ? null : result.moves,
-                                result == null ? null : result.scores);
-                        if (panel != null) {
-                            panel.setLines(result == null ? null : result.lines,
-                                    arrow == null ? null : arrow.lineColors(), note);
-                        }
-                    }
-                });
-            }
-            if (decor instanceof ViewGroup) {
-                ViewGroup group = (ViewGroup) decor;
-                if (arrow != null) {
-                    arrow.attach(group);
-                    arrow.placeOver(found, group);
-                }
-                panel.attach(group);
-            }
-            main.removeCallbacks(tickTask);
-            main.post(tickTask);
         }
     };
+
+    private static void attachNow(Activity a, Runnable retry) {
+        View decor = a.getWindow().getDecorView();
+        View found = PositionReader.findBoard(decor);
+        if (found == null) {
+            if (++attempts < MAX_ATTACH_ATTEMPTS) {
+                main.postDelayed(retry, 500);
+            } else {
+                L.i("no board view found");
+            }
+            return;
+        }
+        if (found != board) {
+            board = found;
+            L.i("board view " + found.getClass().getName());
+        }
+        if (panel == null) {
+            panel = new Panel(a);
+            arrow = new ArrowView(a);
+            panel.setSide(arrow.isFlipped());
+            Engine.get().setMultiPv(panel.getMultiPv());
+
+            panel.setSideAction(new Panel.SideAction() {
+                @Override
+                public void onSide(boolean black) {
+                    if (arrow != null) arrow.setFlipped(black);
+                }
+            });
+            panel.setMultiPvAction(new Panel.MultiPvAction() {
+                @Override
+                public void onMultiPv(int count) {
+                    focus = -1;
+                    if (arrow != null) {
+                        arrow.setFocus(-1);
+                        arrow.setMoves(null, null);
+                    }
+                    if (panel != null) {
+                        panel.setFocus(-1);
+                        panel.setLines(null);
+                    }
+                    Engine.get().setMultiPv(count);
+                }
+            });
+            panel.setRowAction(new Panel.RowAction() {
+                @Override
+                public void onRow(int index) {
+                    if (arrow == null || panel == null) return;
+                    focus = focus == index ? -1 : index;
+                    arrow.setFocus(focus);
+                    panel.setFocus(focus);
+                }
+            });
+            Engine.get().setListener(new Engine.Listener() {
+                @Override
+                public void onResult(String fen, Engine.Result result, String note) {
+                    if (fen != null && !fen.equals(lastFen)) return;
+                    if (result == null) {
+                        if (panel != null) {
+                            panel.setLines(null);
+                            if (note != null) {
+                                panel.setStatus(note, panel.getMultiPv() + " panah");
+                            }
+                        }
+                        if (arrow != null) arrow.setMoves(null, null);
+                        return;
+                    }
+                    if (panel != null && result.count != panel.getMultiPv()) return;
+                    if (arrow != null) arrow.setMoves(result.moves, result.scores);
+                    if (panel == null) return;
+                    panel.setLines(result);
+                    if (result.moves[0] != null) panel.setEval(result.scores[0]);
+                    panel.setMeta((result.depth > 0 ? "d" + result.depth + " · " : "")
+                            + result.count + " panah");
+                }
+            });
+        }
+        if (decor instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) decor;
+            if (arrow != null) {
+                arrow.attach(group);
+                arrow.placeOver(found, group);
+            }
+            panel.attach(group);
+        }
+        main.removeCallbacks(tickTask);
+        main.post(tickTask);
+    }
 
     private static final Runnable tickTask = new Runnable() {
         @Override
@@ -175,18 +211,22 @@ final class ModRuntime {
                 if (fen != null) {
                     if (!fen.equals(lastFen)) {
                         lastFen = fen;
-                        String side = "w".equals(PositionReader.sideToMove(fen)) ? "putih" : "hitam";
+                        sideLabel = "w".equals(PositionReader.sideToMove(fen))
+                                ? "Putih jalan" : "Hitam jalan";
                         if (panel != null) {
-                            panel.setStatus(side + " jalan · mencari…");
-                            panel.setLines(null, null, null);
+                            panel.setStatus(sideLabel, panel.getMultiPv() + " panah");
+                            panel.setLines(null);
                             panel.setFocus(-1);
                         }
-                        if (arrow != null) arrow.setMoves(null, null);
+                        if (arrow != null) {
+                            arrow.setMoves(null, null);
+                            arrow.setFocus(-1);
+                        }
                         focus = -1;
                         Engine.get().request(fen);
                     }
                 } else if (panel != null && lastFen.isEmpty()) {
-                    panel.setStatus("posisi belum terbaca");
+                    panel.setStatus("Posisi belum terbaca", panel.getMultiPv() + " panah");
                 }
             } catch (Throwable t) {
                 L.w("tick", t);

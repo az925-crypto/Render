@@ -28,13 +28,13 @@ decompiled or rebuilt.
 - The provider's `onCreate()` runs at process start, before any activity, so it
   can register lifecycle callbacks and attach the panel to whichever activity
   later shows a `ChessBoardView`.
-- A transparent `ArrowView` is laid exactly over the board and draws the three
-  MultiPV lines as arrows, labelled `#1`, `#2`, `#3` at the tip. Colour compares
-  each line with the engine's best move: blue = best, green = as good, amber =
-  playable, red = a mistake.
-- Tapping a row in the panel shows only that arrow; tapping it again shows all
-  three. The small `↕` button in the panel header flips the board mapping when
-  you play as black.
+- A transparent `ArrowView` is laid exactly over the board and draws the
+  MultiPV lines as arrows (1–5, chosen in the panel), labelled `#1`..`#5` at
+  the tip. Colour compares each line with the engine's best move: blue = best,
+  green = as good, grey = playable, red = a mistake.
+- The Graphite Dark panel has a White/Black switch, a 2dp eval bar, tap-to-filter
+  rows, a settings drawer (arrow count, solid/glass background, credits) and a
+  minimize button that shrinks it to a header capsule.
 - `getPositionWithPremoves()` (falling back to `getPosition`/`getBoard` and any
   no-argument accessor returning a FEN) is called by reflection. A renamed
   method only disables the panel; it cannot crash chess.com.

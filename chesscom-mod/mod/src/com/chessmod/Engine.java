@@ -16,19 +16,31 @@ import java.util.Locale;
  */
 final class Engine {
 
-    /** One MultiPV answer: the text rows plus the raw move/score per rank. */
+    static final int MAX_MULTIPV = 5;
+
+    /** One MultiPV answer, with every score already normalised to White's view. */
     static final class Result {
-        final String[] lines = new String[MULTIPV];
-        final String[] moves = new String[MULTIPV];
-        /** Centipawns from the side-to-move's point of view; mates are huge. */
-        final int[] scores = new int[MULTIPV];
+        final String[] lines;
+        final String[] moves;
+        /** Centipawns from White's point of view; mates are huge. */
+        final int[] scores;
+        final String[] scoreText;
+        final int count;
+        int depth;
+
+        Result(int count) {
+            this.count = count;
+            lines = new String[count];
+            moves = new String[count];
+            scores = new int[count];
+            scoreText = new String[count];
+        }
     }
 
     interface Listener {
         void onResult(String fen, Result result, String note);
     }
 
-    private static final int MULTIPV = 3;
     private static Engine instance;
 
     private Process process;
@@ -39,6 +51,9 @@ final class Engine {
     private final Object lock = new Object();
     private String pending;
     private String lastFen = "";
+    private String currentFen;
+    private volatile int multiPv = 3;
+    private int appliedMultiPv = -1;
     private Listener listener;
 
     static synchronized Engine get() {
@@ -50,24 +65,30 @@ final class Engine {
         this.listener = l;
     }
 
+    /** Change the number of lines without waiting for the next board move. */
+    void setMultiPv(int count) {
+        int next = Math.max(1, Math.min(MAX_MULTIPV, count));
+        synchronized (lock) {
+            if (next == multiPv) return;
+            multiPv = next;
+            if (currentFen != null) {
+                lastFen = "";
+                pending = currentFen;
+                if (worker == null) startWorker();
+                else lock.notifyAll();
+            }
+        }
+    }
+
     void request(final String fen) {
         if (fen == null) return;
         synchronized (lock) {
+            currentFen = fen;
             if (fen.equals(lastFen)) return;
             lastFen = fen;
             pending = fen;
-            if (worker == null) {
-                worker = new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        loop();
-                    }
-                }, "chessmod-engine");
-                worker.setDaemon(true);
-                worker.start();
-            } else {
-                lock.notifyAll();
-            }
+            if (worker == null) startWorker();
+            else lock.notifyAll();
         }
     }
 
@@ -86,10 +107,21 @@ final class Engine {
         worker = null;
     }
 
+    private void startWorker() {
+        worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                loop();
+            }
+        }, "chessmod-engine");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     private void loop() {
         try {
             if (!boot()) {
-                emit(null, null, "stockfish tidak bisa dijalankan");
+                emit(null, null, "Stockfish tidak bisa dijalankan");
                 return;
             }
             while (true) {
@@ -99,16 +131,21 @@ final class Engine {
                     fen = pending;
                     pending = null;
                 }
-                Result result = search(fen);
+                int count = multiPv;
+                if (count != appliedMultiPv) {
+                    send("setoption name MultiPV value " + count);
+                    appliedMultiPv = count;
+                }
+                Result result = search(fen, count);
                 if (result == null) {
-                    emit(null, null, "engine berhenti");
+                    emit(null, null, "Engine berhenti");
                     return;
                 }
                 emit(fen, result, null);
             }
         } catch (Throwable t) {
             L.w("engine", t);
-            emit(null, null, "engine error");
+            emit(null, null, "Engine error");
         } finally {
             synchronized (lock) {
                 worker = null;
@@ -125,7 +162,7 @@ final class Engine {
             return false;
         }
         if (!binary.canExecute()) {
-            // extractNativeLibs=true already gives 0755; this is a belt and braces.
+            // extractNativeLibs=true already gives 0755; this is belt and braces.
             //noinspection ResultOfMethodCallIgnored
             binary.setExecutable(true);
         }
@@ -139,7 +176,9 @@ final class Engine {
         if (!readUntil("uciok")) return false;
         send("setoption name Threads value 2");
         send("setoption name Hash value 32");
-        send("setoption name MultiPV value " + MULTIPV);
+        int count = multiPv;
+        send("setoption name MultiPV value " + count);
+        appliedMultiPv = count;
         send("isready");
         return readUntil("readyok");
     }
@@ -152,11 +191,12 @@ final class Engine {
         }
     }
 
-    private Result search(String fen) throws Exception {
+    private Result search(String fen, int count) throws Exception {
         send("position fen " + fen);
         send("go movetime 900");
 
-        Result result = new Result();
+        boolean white = whiteToMove(fen);
+        Result result = new Result(count);
         while (true) {
             String line = stdout.readLine();
             if (line == null) return null;
@@ -165,40 +205,49 @@ final class Engine {
 
             String[] tokens = line.split("\\s+");
             int index = -1;
+            int depth = 0;
             int cp = 0;
-            String score = "";
+            String kind = null;
+            int raw = 0;
             String move = null;
             for (int i = 0; i < tokens.length - 1; i++) {
                 if ("multipv".equals(tokens[i])) {
                     index = Integer.parseInt(tokens[i + 1]) - 1;
+                } else if ("depth".equals(tokens[i])) {
+                    depth = Integer.parseInt(tokens[i + 1]);
                 } else if ("score".equals(tokens[i])) {
-                    String kind = tokens[i + 1];
-                    int value = Integer.parseInt(tokens[i + 2]);
-                    if ("cp".equals(kind)) {
-                        cp = value;
-                        score = pawns(value);
-                    } else {
-                        // Mate in `value` moves: closer mates rank higher.
-                        cp = value > 0 ? 10000 - value * 10 : -10000 - value * 10;
-                        score = "M" + value;
-                    }
+                    kind = tokens[i + 1];
+                    raw = Integer.parseInt(tokens[i + 2]);
+                    cp = "cp".equals(kind) ? raw
+                            : raw > 0 ? 10000 - raw * 10 : -10000 - raw * 10;
                 } else if ("pv".equals(tokens[i])) {
                     move = tokens[i + 1];
                     break;
                 }
             }
-            if (index >= 0 && index < MULTIPV && move != null) {
-                result.lines[index] = (index + 1) + ".  " + move + "   " + score;
+            if (depth > result.depth) result.depth = depth;
+            if (index >= 0 && index < count && move != null && kind != null) {
                 result.moves[index] = move;
-                result.scores[index] = cp;
+                result.scores[index] = white ? cp : -cp;
+                result.scoreText[index] = scoreText(white, kind, raw);
+                result.lines[index] = (index + 1) + ".  " + move + "   "
+                        + result.scoreText[index];
             }
         }
         return result;
     }
 
-    private static String pawns(int cp) {
-        double value = cp / 100.0;
-        return String.format(Locale.US, "%s%.2f", value >= 0 ? "+" : "", value);
+    private static String scoreText(boolean white, String kind, int raw) {
+        int shown = white ? raw : -raw;
+        if ("cp".equals(kind)) {
+            return String.format(Locale.US, "%s%.2f", shown >= 0 ? "+" : "", shown / 100.0);
+        }
+        return shown >= 0 ? "M" + shown : "-M" + (-shown);
+    }
+
+    private static boolean whiteToMove(String fen) {
+        int space = fen.indexOf(' ');
+        return space >= 0 && fen.length() > space + 1 && fen.charAt(space + 1) == 'w';
     }
 
     private void send(String command) {

@@ -7,38 +7,44 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 /**
- * Transparent view laid exactly over the chess board. It draws the first three
- * engine lines as arrows inside the app window, best line first, and labels
- * each tip with its rank.
+ * Transparent view laid exactly over the chess board. It draws up to five
+ * engine lines as arrows inside the app window, best line last so it stays on
+ * top, and labels every tip with its rank.
  *
  * Colour says how good a line is compared with the engine's own best move:
- * blue = best, green = as good, amber = playable, red = a mistake.
+ * blue = best, green = as good, grey = playable, red = a mistake.
  *
  * The board is assumed to be an 8x8 grid filling the view, which is how
  * chess.com's ChessBoardView draws it. The user can flip the mapping with the
- * small arrow button in the panel if they are playing as black.
+ * White/Black switch in the panel if they are playing as black.
  */
 final class ArrowView extends View {
 
     private static final String PREFS = "chessmod";
     private static final String KEY_FLIPPED = "arrow_flipped";
+    private static final int SLOTS = Engine.MAX_MULTIPV;
 
-    private static final int SLOTS = 3;
+    private static final int[] ALPHA = {235, 185, 160, 135, 110};
+    private static final float[] FAN = {0f, 0.10f, -0.10f, 0.18f, -0.18f};
 
     private final Paint shaft = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint headPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path head = new Path();
     private final RectF badge = new RectF();
     private final SharedPreferences prefs;
+    private final float density;
 
     private final String[] moves = new String[SLOTS];
     private final int[] scores = new int[SLOTS];
@@ -48,6 +54,7 @@ final class ArrowView extends View {
 
     ArrowView(Context context) {
         super(context);
+        density = context.getResources().getDisplayMetrics().density;
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         flipped = prefs.getBoolean(KEY_FLIPPED, false);
 
@@ -57,12 +64,15 @@ final class ArrowView extends View {
 
         shaft.setStyle(Paint.Style.STROKE);
         shaft.setStrokeCap(Paint.Cap.ROUND);
-        outline.setColor(Color.argb(110, 0, 0, 0));
+        outline.setColor(Color.argb(90, 0, 0, 0));
         outline.setStyle(Paint.Style.STROKE);
         outline.setStrokeCap(Paint.Cap.ROUND);
         headPaint.setStyle(Paint.Style.FILL);
-        labelPaint.setColor(Color.WHITE);
-        labelPaint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        badgeFill.setStyle(Paint.Style.FILL);
+        badgeFill.setColor(0xFF141415);
+        badgeStroke.setStyle(Paint.Style.STROKE);
+        labelPaint.setColor(0xFFEDEDED);
+        labelPaint.setTypeface(Typeface.MONOSPACE);
         labelPaint.setTextAlign(Paint.Align.LEFT);
     }
 
@@ -93,13 +103,6 @@ final class ArrowView extends View {
         invalidate();
     }
 
-    /** One colour per visible line, matching the arrow colours. */
-    int[] lineColors() {
-        int[] colors = new int[count];
-        for (int i = 0; i < count; i++) colors[i] = colorFor(i);
-        return colors;
-    }
-
     void setFocus(int index) {
         int next = index >= 0 && index < count ? index : -1;
         if (next == focus) return;
@@ -107,10 +110,14 @@ final class ArrowView extends View {
         invalidate();
     }
 
-    boolean toggleFlip() {
-        flipped = !flipped;
+    void setFlipped(boolean value) {
+        if (flipped == value) return;
+        flipped = value;
         prefs.edit().putBoolean(KEY_FLIPPED, flipped).apply();
         invalidate();
+    }
+
+    boolean isFlipped() {
         return flipped;
     }
 
@@ -169,7 +176,6 @@ final class ArrowView extends View {
         if (count == 0 || width <= 0 || height <= 0) return;
         float square = Math.min(width, height) / 8f;
 
-        // Worst line first so the best arrow ends up on top of the others.
         for (int i = count - 1; i >= 0; i--) {
             if (focus < 0 || focus == i) drawArrow(canvas, i, square);
         }
@@ -196,16 +202,15 @@ final class ArrowView extends View {
         float startX = fromX + ux * square * 0.15f;
         float startY = fromY + uy * square * 0.15f;
 
-        // Fan the second and third arrows slightly so they do not hide each other.
-        float fan = (rank == 1 ? 0.10f : rank == 2 ? -0.10f : 0f) * square;
+        float fan = FAN[rank] * square;
         startX += -uy * fan;
         startY += ux * fan;
 
-        float stroke = square * (rank == 0 ? 0.15f : rank == 1 ? 0.115f : 0.095f);
-        int color = colorFor(rank);
+        float stroke = dp(rank == 0 ? 6.5f : 4.8f);
+        int color = withAlpha(colorFor(rank), ALPHA[rank]);
         shaft.setColor(color);
         shaft.setStrokeWidth(stroke);
-        outline.setStrokeWidth(stroke + Math.max(2f, square * 0.045f));
+        outline.setStrokeWidth(stroke + dp(1.5f));
         canvas.drawLine(startX, startY, baseX + ux * 2f, baseY + uy * 2f, outline);
         canvas.drawLine(startX, startY, baseX, baseY, shaft);
 
@@ -216,7 +221,8 @@ final class ArrowView extends View {
         head.close();
         headPaint.setColor(color);
         canvas.drawPath(head, headPaint);
-        canvas.drawCircle(fromX, fromY, square * (rank == 0 ? 0.13f : 0.10f), headPaint);
+        canvas.drawCircle(fromX, fromY, square * (rank == 0 ? 0.13f : 0.10f),
+                headPaint);
     }
 
     private void drawBadge(Canvas canvas, int rank, float square, int width, int height) {
@@ -230,23 +236,27 @@ final class ArrowView extends View {
         float uy = dy / length;
         float headLength = Math.min(square * 0.40f, length * 0.45f);
 
-        float textSize = square * 0.22f;
-        String text = "#" + (rank + 1);
-        labelPaint.setTextSize(textSize);
-        float textWidth = labelPaint.measureText(text);
-        float badgeHeight = textSize * 1.5f;
-        float badgeWidth = textWidth + textSize * 0.7f;
-
-        float cx = toX + ux * (headLength + badgeHeight * 0.7f);
-        float cy = toY + uy * (headLength + badgeHeight * 0.7f);
+        float badgeWidth = dp(22);
+        float badgeHeight = dp(16);
+        float cx = toX + ux * (headLength + dp(8));
+        float cy = toY + uy * (headLength + dp(8));
         cx = Math.max(badgeWidth / 2f + 2f, Math.min(width - badgeWidth / 2f - 2f, cx));
         cy = Math.max(badgeHeight / 2f + 2f, Math.min(height - badgeHeight / 2f - 2f, cy));
 
         badge.set(cx - badgeWidth / 2f, cy - badgeHeight / 2f,
                 cx + badgeWidth / 2f, cy + badgeHeight / 2f);
-        badgePaint.setColor(colorFor(rank));
-        canvas.drawRoundRect(badge, badgeHeight / 2f, badgeHeight / 2f, badgePaint);
-        canvas.drawText(text, cx - textWidth / 2f, cy + textSize * 0.36f, labelPaint);
+        float radius = dp(5);
+        canvas.drawRoundRect(badge, radius, radius, badgeFill);
+        badgeStroke.setColor(withAlpha(colorFor(rank), 235));
+        badgeStroke.setStrokeWidth(dp(1.2f));
+        canvas.drawRoundRect(badge, radius, radius, badgeStroke);
+
+        labelPaint.setTextSize(sp(9.5f));
+        String text = "#" + (rank + 1);
+        float textWidth = labelPaint.measureText(text);
+        Paint.FontMetrics metrics = labelPaint.getFontMetrics();
+        float baseline = cy - (metrics.ascent + metrics.descent) / 2f;
+        canvas.drawText(text, cx - textWidth / 2f, baseline, labelPaint);
     }
 
     private float[] ends(int rank, float square) {
@@ -265,6 +275,19 @@ final class ArrowView extends View {
 
     private int colorFor(int rank) {
         return ArrowColor.forRank(rank, scores[0] - scores[rank]);
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    private int dp(float value) {
+        return Math.round(value * density);
+    }
+
+    private float sp(float value) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value,
+                getResources().getDisplayMetrics());
     }
 
     private static String normalize(String uci) {
