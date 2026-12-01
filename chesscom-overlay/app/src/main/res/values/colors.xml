@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#EEF2F5</color>
+    <color name="ink_dim">#9AA7B4</color>
+    <color name="bench">#0C1116</color>
+    <color name="panel">#E61A222B</color>
+    <color name="accent">#5BD68C</color>
+    <color name="accent_dim">#2C7A52</color>
+</resources>

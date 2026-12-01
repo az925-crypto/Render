@@ -1,0 +1,64 @@
+name: Build Chess.com Overlay APK
+
+on:
+  push:
+    paths:
+      - 'chesscom-overlay/**'
+      - '.github/workflows/chesscom-overlay-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: chesscom-overlay
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          yes | sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Bundle Stockfish 19 arm64
+        run: bash engine/fetch_stockfish.sh
+
+      - name: Check CV assets
+        run: |
+          python3 -c "import PIL" 2>/dev/null || \
+            python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/check_cv_assets.py
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesscom-overlay-debug-apk
+          path: chesscom-overlay/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

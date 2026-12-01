@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chess.com Overlay</string>
+    <string name="accessibility_label">Chess.com Overlay foreground watcher</string>
+    <string name="notification_channel">Screen assistant</string>
+    <string name="notification_title">Chess.com overlay running</string>
+    <string name="notification_text">Tap to open settings</string>
+</resources>
