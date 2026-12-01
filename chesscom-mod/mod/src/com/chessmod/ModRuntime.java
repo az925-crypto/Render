@@ -119,6 +119,9 @@ final class ModRuntime {
     private static final Runnable tickTask = new Runnable() {
         @Override
         public void run() {
+            // onActivityPaused() removes the callback, but a tick already running
+            // would otherwise re-post itself after the activity is gone.
+            if (activity == null) return;
             try {
                 String fen = PositionReader.read(board);
                 if (fen != null) {
