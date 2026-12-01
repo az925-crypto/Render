@@ -40,7 +40,7 @@ final class Panel {
     }
 
     interface EngineAction {
-        void onEngine(int depth, int threads, int hash);
+        void onEngine(int depth, int threads, int hash, int timeMs);
     }
 
     interface HideAction {
@@ -57,11 +57,14 @@ final class Panel {
     private static final String KEY_DEPTH = "engine_depth";
     private static final String KEY_THREADS = "engine_threads";
     private static final String KEY_HASH = "engine_hash";
+    private static final String KEY_TIME = "engine_time";
 
     private static final int[] DEPTHS = {0, 12, 16, 20, 24};
     private static final String[] DEPTH_LABELS = {"Auto", "12", "16", "20", "24"};
     private static final int[] THREADS = {1, 2, 4};
     private static final int[] HASHES = {16, 64, 128};
+    private static final int[] TIMES = {0, 1000, 2000, 3000, 5000};
+    private static final String[] TIME_LABELS = {"Bebas", "1s", "2s", "3s", "5s"};
 
     private static final int C_PANEL = 0xFF141415;
     private static final int C_PANEL_GLASS = 0xDB141415;
@@ -109,6 +112,7 @@ final class Panel {
     private ChoiceRow depthRow;
     private ChoiceRow threadsRow;
     private ChoiceRow hashRow;
+    private ChoiceRow timeRow;
     private FrameLayout bubble;
 
     private ViewGroup attachedTo;
@@ -120,7 +124,8 @@ final class Panel {
     private int multiPv = 3;
     private int depth;
     private int threads = 2;
-    private int hashMb = 32;
+    private int hashMb = 64;
+    private int timeLimit;
     private int focused = -1;
 
     private RowAction rowAction;
@@ -136,7 +141,8 @@ final class Panel {
         glass = prefs.getBoolean(KEY_GLASS, false);
         depth = clampDepth(prefs.getInt(KEY_DEPTH, 0));
         threads = clampThreads(prefs.getInt(KEY_THREADS, 2));
-        hashMb = clampHash(prefs.getInt(KEY_HASH, 32));
+        hashMb = clampHash(prefs.getInt(KEY_HASH, 64));
+        timeLimit = clampTime(prefs.getInt(KEY_TIME, 0));
 
         root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -464,6 +470,17 @@ final class Panel {
                 });
         addSetting(content, hashRow);
 
+        timeRow = new ChoiceRow(a, "Batas waktu", TIME_LABELS, TIMES, timeLimit, "",
+                new OptionAction() {
+                    @Override
+                    public void onOption(int value) {
+                        timeLimit = value;
+                        prefs.edit().putInt(KEY_TIME, timeLimit).apply();
+                        notifyEngine();
+                    }
+                });
+        addSetting(content, timeRow);
+
         LinearLayout background = new LinearLayout(a);
         background.setOrientation(LinearLayout.VERTICAL);
         TextView bgLabel = text(a, "Latar panel", 11, C_SECOND, Typeface.DEFAULT);
@@ -527,7 +544,7 @@ final class Panel {
         creditRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView credit = text(a, "Dibuat oleh BWZ", 11.5f, C_TEXT, MEDIUM);
         credit.setSingleLine(true);
-        TextView version = text(a, "v2.2", 10, C_MUTED, MONO);
+        TextView version = text(a, "v2.3", 10, C_MUTED, MONO);
         creditRow.addView(credit, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         creditRow.addView(version, lp(LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -671,11 +688,23 @@ final class Panel {
         }
         miniScore.setText(count > 0 && result.moves[0] != null
                 ? result.scoreText[0] : "\u2014");
-        applyRowStyles();
     }
 
-    void setEval(int cpWhite) {
-        evalBar.setScore(cpWhite);
+    /**
+     * WDL when Stockfish reports it, centipawns otherwise. Streaming calls this
+     * on every partial result, so keep it allocation-free.
+     */
+    void setEval(Engine.Result result) {
+        if (result == null || result.count == 0 || result.moves[0] == null) {
+            evalBar.setFraction(0.5f);
+            return;
+        }
+        if (result.hasWdl && result.wdlWin[0] >= 0) {
+            evalBar.setFraction(EvalMath.whiteFractionFromWdl(
+                    result.wdlWin[0], result.wdlDraw[0]));
+        } else {
+            evalBar.setFraction(EvalMath.whiteFraction(result.scores[0]));
+        }
     }
 
     void setFocus(int index) {
@@ -725,8 +754,12 @@ final class Panel {
         return hashMb;
     }
 
+    int getTime() {
+        return timeLimit;
+    }
+
     private void notifyEngine() {
-        if (engineAction != null) engineAction.onEngine(depth, threads, hashMb);
+        if (engineAction != null) engineAction.onEngine(depth, threads, hashMb, timeLimit);
     }
 
     private void chooseMultiPv(int count) {
@@ -899,6 +932,7 @@ final class Panel {
         private final TextView move;
         private final TextView score;
         private final int index;
+        private int boundRank = -1;
 
         Row(Context context, int index) {
             super(context);
@@ -937,11 +971,14 @@ final class Panel {
         }
 
         void bind(String moveText, String scoreText, int rank) {
+            if (rank != boundRank) {
+                boundRank = rank;
+                badge.setBackground(box(rank == 0 ? C_BADGE_BEST : C_BADGE_REST, 5, 0, 0));
+                badge.setTextColor(rank == 0 ? C_ACCENT : rank < 3 ? C_POS : C_MUTED);
+                move.setTextColor(rank == 0 ? C_TEXT : C_SECOND);
+            }
             badge.setText(String.valueOf(rank + 1));
-            badge.setBackground(box(rank == 0 ? C_BADGE_BEST : C_BADGE_REST, 5, 0, 0));
-            badge.setTextColor(rank == 0 ? C_ACCENT : rank < 3 ? C_POS : C_MUTED);
             move.setText(moveText);
-            move.setTextColor(rank == 0 ? C_TEXT : C_SECOND);
             score.setText(scoreText);
             score.setTextColor(scoreText != null && scoreText.startsWith("-")
                     ? C_SECOND : C_POS);
@@ -960,8 +997,7 @@ final class Panel {
             fill.setColor(C_TEXT);
         }
 
-        void setScore(int cpWhite) {
-            float next = EvalMath.whiteFraction(cpWhite);
+        void setFraction(float next) {
             if (Math.abs(next - fraction) < 0.001f) return;
             fraction = next;
             invalidate();
@@ -1111,6 +1147,13 @@ final class Panel {
         for (int option : HASHES) {
             if (option == value) return value;
         }
-        return 32;
+        return 64;
+    }
+
+    private static int clampTime(int value) {
+        for (int option : TIMES) {
+            if (option == value) return value;
+        }
+        return 0;
     }
 }

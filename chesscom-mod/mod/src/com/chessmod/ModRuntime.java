@@ -17,7 +17,7 @@ import android.view.ViewGroup;
 final class ModRuntime {
 
     private static final int MAX_ATTACH_ATTEMPTS = 20;
-    private static final long TICK_MS = 600;
+    private static final long TICK_MS = 300;
 
     static volatile Application app;
     private static volatile Handler main;
@@ -52,6 +52,7 @@ final class ModRuntime {
                 if (activity != a) return;
                 main.removeCallbacks(attachTask);
                 main.removeCallbacks(tickTask);
+                Engine.get().cancel();
                 if (panel != null) {
                     panel.detach();
                     panel.setFocus(-1);
@@ -129,12 +130,13 @@ final class ModRuntime {
             arrow = new ArrowView(a);
             panel.setSide(arrow.isFlipped());
             Engine.get().setMultiPv(panel.getMultiPv());
-            Engine.get().setConfig(panel.getDepth(), panel.getThreads(), panel.getHash());
+            Engine.get().setConfig(panel.getDepth(), panel.getThreads(),
+                    panel.getHash(), panel.getTime());
 
             panel.setEngineAction(new Panel.EngineAction() {
                 @Override
-                public void onEngine(int depth, int threads, int hash) {
-                    Engine.get().setConfig(depth, threads, hash);
+                public void onEngine(int depth, int threads, int hash, int timeMs) {
+                    Engine.get().setConfig(depth, threads, hash, timeMs);
                 }
             });
             panel.setHideAction(new Panel.HideAction() {
@@ -166,6 +168,7 @@ final class ModRuntime {
                     if (panel != null) {
                         panel.setFocus(-1);
                         panel.setLines(null);
+                        panel.setEval(null);
                     }
                     Engine.get().setMultiPv(count);
                 }
@@ -186,6 +189,7 @@ final class ModRuntime {
                     if (result == null) {
                         if (panel != null) {
                             panel.setLines(null);
+                            panel.setEval(null);
                             if (note != null) {
                                 panel.setStatus(note, panel.getMultiPv() + " panah");
                             }
@@ -193,13 +197,18 @@ final class ModRuntime {
                         if (arrow != null) arrow.setMoves(null, null);
                         return;
                     }
-                    if (panel != null && result.count != panel.getMultiPv()) return;
                     if (arrow != null) arrow.setMoves(result.moves, result.scores);
                     if (panel == null) return;
                     panel.setLines(result);
-                    if (result.moves[0] != null) panel.setEval(result.scores[0]);
-                    panel.setMeta((result.depth > 0 ? "d" + result.depth + " · " : "")
-                            + result.count + " panah");
+                    panel.setEval(result);
+                    StringBuilder meta = new StringBuilder();
+                    if (result.depth > 0) meta.append('d').append(result.depth);
+                    if (result.nps > 0) {
+                        if (meta.length() > 0) meta.append(" · ");
+                        meta.append(EvalMath.formatNps(result.nps)).append(" nps");
+                    }
+                    if (meta.length() == 0) meta.append(result.count).append(" panah");
+                    panel.setMeta(meta.toString());
                 }
             });
         }
@@ -236,6 +245,7 @@ final class ModRuntime {
                         if (panel != null) {
                             panel.setStatus(sideLabel, panel.getMultiPv() + " panah");
                             panel.setLines(null);
+                            panel.setEval(null);
                             panel.setFocus(-1);
                         }
                         if (arrow != null) {
