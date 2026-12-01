@@ -22,7 +22,7 @@ decompiled or rebuilt.
 | Change | Where |
 |---|---|
 | `com.chessmod.ModProvider` declared as the last provider | `AndroidManifest.xml` |
-| Panel, reflection and UCI code as `classes9.dex` (next free `classesN.dex`) | base APK |
+| Panel, reflection and UCI code as `classesN.dex` (next free slot) | base APK |
 | Stockfish 19 binary | `lib/arm64-v8a/libstockfish.so` in the base APK |
 
 - The provider's `onCreate()` runs at process start, before any activity, so it
@@ -109,6 +109,18 @@ adb install-multiple chesscom-mod-out/base.apk \
 On the phone, open the output folder with SAI (Split APKs Installer) or another
 split-aware installer and choose "install". Do not update the app from Play
 Store afterwards; the signature will not match.
+
+## Limitations
+
+- A future chess.com update can rename the board class or position accessor. The
+  panel then stays on "posisi belum terbaca" instead of crashing; check
+  `adb logcat -s ChessMod` and update `PositionReader`.
+- The re-signed app may fail Play Integrity / Firebase App Check. Some online
+  features may refuse to work even though the UI opens.
+- Online engine assistance violates chess.com's rules; use it for review, bot
+  games, puzzles or offline analysis only.
+- The bundle must be arm64 and include the splits; a base-only APK is rejected
+  on purpose.
 
 ## Build
 

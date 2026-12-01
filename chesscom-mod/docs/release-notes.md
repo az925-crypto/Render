@@ -20,7 +20,7 @@ sh chesscom-mod.sh --base base.apk --splits .
 
 Then uninstall the stock app (different signature) and install the output folder
 with `adb install-multiple` or SAI. See the
-[README](https://github.com/az925-crypto/Render/tree/feat/chesscom-overlay/chesscom-mod#readme)
+[README](https://github.com/az925-crypto/Render/blob/feat/chesscom-mod/chesscom-mod/README.md)
 for the full steps, requirements and limitations.
 
 > Engine assistance is banned in most online games. Use it only for review,
