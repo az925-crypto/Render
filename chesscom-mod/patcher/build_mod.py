@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
+# Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
 """Turn a stock chess.com bundle into a patched, self-signed split set.
 
 The mod is injected as a ContentProvider declared in the manifest, a dex with
-the panel/engine code, and Stockfish itself as lib/arm64-v8a/libstockfish.so
+the panel/engine code, and Stockfish itself as lib/arm64-v8a/libzertex.so
 (chess.com sets extractNativeLibs=true, which is the only place Android 10+
 still lets an app execute a binary from).
 
@@ -28,16 +29,25 @@ import apkzip
 import apksign
 from axml_patch import RES_XML_START_ELEMENT, Manifest, patch, rename_package
 
-PROVIDER_CLASS = "com.chessmod.ModProvider"
-PROVIDER_AUTHORITY = "com.chessmod.init"
+PROVIDER_CLASS = "com.zertex.mod.ModProvider"
+PROVIDER_AUTHORITY = "com.zertex.mod.init"
 CLONE_PACKAGE = "com.chess.mod"
 CLONE_LABEL = "Chess Mod"
-STOCKFISH_NAME = "lib/arm64-v8a/libstockfish.so"
+STOCKFISH_NAME = "lib/arm64-v8a/libzertex.so"
 STOCKFISH_SHA256 = "ffd8fc2004d3d19f9fdab95d84c92709aea92e8d3af405eda0b281b23cf1daf8"
 STOCKFISH_URL = ("https://github.com/az925-crypto/Render/releases/download/"
                  "chesscom-mod-v1.0.0/libstockfish.so")
 SIGNATURE_SUFFIXES = (".SF", ".RSA", ".DSA", ".EC")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "chesscom-mod")
+
+VERSION = "2.6"
+AUTHOR = "Zertex"
+REPO = "https://github.com/az925-crypto/Render"
+LICENSE_NAME = "assets/zertex-license.txt"
+LICENSE_PATH = os.path.join(HERE, "LICENSE")
+if not os.path.isfile(LICENSE_PATH):
+    # Running build_mod.py straight from the repo, not the packed payload.
+    LICENSE_PATH = os.path.join(os.path.dirname(HERE), "LICENSE")
 
 
 def log(message):
@@ -151,6 +161,14 @@ def dex_path():
     fail("dex mod tidak ada di payload (build rusak)")
 
 
+def license_bytes():
+    try:
+        with open(LICENSE_PATH, "rb") as fp:
+            return fp.read()
+    except OSError:
+        fail("LICENSE tidak ada di payload (build rusak)")
+
+
 # -- build ---------------------------------------------------------------
 def build_base(base, out_path, dex, engine, strip_signatures, clone_package):
     with open(base, "rb") as fp:
@@ -174,12 +192,18 @@ def build_base(base, out_path, dex, engine, strip_signatures, clone_package):
     if android_boolean(raw, "extractNativeLibs") is False:
         fail("manifest chess.com mematikan extractNativeLibs; stockfish tidak bisa dijalankan")
 
-    authority = PROVIDER_AUTHORITY if not clone_package else clone_package + ".chessmod.init"
+    authority = PROVIDER_AUTHORITY if not clone_package else clone_package + ".zertex.init"
     patched = patch(raw, PROVIDER_CLASS, authority, False,
                     clone_package=clone_package,
                     clone_label=CLONE_LABEL if clone_package else None)
     additions = [(next_dex_name(names), dex, False)]
     replacements = {"AndroidManifest.xml": patched}
+
+    license_data = license_bytes()
+    if LICENSE_NAME in names:
+        replacements[LICENSE_NAME] = license_data
+    else:
+        additions.append((LICENSE_NAME, license_data, False))
 
     if STOCKFISH_NAME in names:
         replacements[STOCKFISH_NAME] = engine
@@ -209,9 +233,15 @@ def build_split(split, out_path, clone_package):
 
 
 def main(argv):
+    log("%s build %s - %s" % (AUTHOR, VERSION, REPO))
     parser = argparse.ArgumentParser(
         prog="chesscom-mod.sh",
-        description="Patch the installed chess.com APK with an in-app engine panel.")
+        description="Patch the installed chess.com APK with an in-app engine panel.",
+        epilog="%s build %s. Original: %s. Keep the credits and LICENSE."
+               % (AUTHOR, VERSION, REPO))
+    parser.add_argument("--version", action="version",
+                        version="chesscom-mod.sh %s (%s) - %s"
+                                % (VERSION, AUTHOR, REPO))
     parser.add_argument("--base", required=True, help="base.apk from the chess.com bundle")
     parser.add_argument("--splits", help="folder or list of split_config*.apk files")
     parser.add_argument("--stockfish", help="arm64 stockfish binary (skips the download)")
@@ -253,6 +283,7 @@ def main(argv):
     with open(engine, "rb") as fp:
         engine_bytes = fp.read()
     log("base  : %s (%s)" % (os.path.basename(base), human(os.path.getsize(base))))
+    log("dex   : sha256 " + hashlib.sha256(dex).hexdigest())
     log("splits: %d" % len(splits))
     log("engine: %s (%s)" % (os.path.basename(engine), human(len(engine_bytes))))
     if clone_package:
@@ -291,6 +322,9 @@ def main(argv):
         print("  adb install-multiple %s" % " ".join(os.path.basename(p) for p in outputs))
     print()
     print("Alternatif di HP: buka folder output dengan SAI / split installer.")
+    print()
+    print("%s build %s - %s" % (AUTHOR, VERSION, REPO))
+    print("Jangan hapus kredit. Lihat LICENSE di dalam patcher.")
 
     if args.install:
         if not args.yes:
@@ -310,6 +344,9 @@ def main(argv):
 
 
 KEYS = os.path.join(HERE, "keystore")
+if not os.path.isdir(KEYS):
+    # Running build_mod.py straight from the repo, not the packed payload.
+    KEYS = os.path.join(os.path.dirname(HERE), "keystore")
 
 
 def read_key(name):

@@ -1,0 +1,51 @@
+Zertex Chess.com Mod — Source-Available License
+Copyright (c) 2026 Zertex. All rights reserved.
+
+This license covers the Zertex patcher, the injected panel/engine code, the
+documentation and the artwork in this folder (the "Software"). It does not
+cover chess.com, Stockfish, or any third-party component.
+
+1. Personal use
+   You may download, run and modify the Software for your own personal,
+   non-commercial use, including patching a chess.com bundle that you own.
+
+2. Sharing the official build
+   You may share the unmodified official patcher (chesscom-mod.sh) or link to
+   the official release, provided this license and every author credit remain
+   intact and the recipient is told where it came from.
+
+3. No rebranding
+   You may not rename, rebrand, remove, hide or alter the "Zertex" name, the
+   author credit, this license, the build notice, or any other attribution in
+   the Software or in a patched app. You may not present the Software, a
+   patched app, or a modified build as your own work or as the work of anyone
+   other than Zertex.
+
+4. No paid or modified redistribution
+   You may not sell, rent, license, bundle into a paid product, or otherwise
+   commercially exploit the Software or a patched app. You may not distribute
+   a modified patcher, a modified dex, or a patched app produced with a
+   modified patcher.
+
+5. No endorsement
+   You may not use the Zertex name or logo in a way that suggests endorsement,
+   partnership or official status without written permission.
+
+6. Termination
+   Any breach of sections 3, 4 or 5 terminates your rights under this license
+   immediately.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+   USE OF THE SOFTWARE.
+
+8. Third-party components
+   Stockfish is licensed under GPLv3 and is downloaded separately from its
+   official release. chess.com is a trademark of Chess.com, LLC; this project
+   is not affiliated with or endorsed by Chess.com.
+
+For permission beyond this license, contact the author through the official
+repository: https://github.com/az925-crypto/Render

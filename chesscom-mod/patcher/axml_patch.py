@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
 """Patch an Android binary manifest without aapt2 or apktool.
 
 The chess.com patcher needs exactly two edits:
@@ -438,8 +439,8 @@ def _attribute(manifest, element, name):
 def selftest():
     raw = _build_fixture()
     assert Manifest(raw).serialize() == raw, "roundtrip is not byte exact"
-    patched = patch(raw, "com.chessmod.ModProvider", "com.chessmod.init", True)
-    verify(patched, "com.chessmod.ModProvider", "com.chessmod.init")
+    patched = patch(raw, "com.zertex.mod.ModProvider", "com.zertex.mod.init", True)
+    verify(patched, "com.zertex.mod.ModProvider", "com.zertex.mod.init")
     stripped = Manifest(patched)
     for c in stripped.chunks:
         if c.type != RES_XML_START_ELEMENT:
@@ -452,9 +453,9 @@ def selftest():
     assert _attribute(clone, "provider", "authorities") == "com.chess.mod.fileprovider", \
         "authority not renamed"
     assert _attribute(clone, "application", "label") == "Chess Mod", "label not replaced"
-    verify(patch(raw, "com.chessmod.ModProvider", "com.chess.mod.chessmod.init", False,
+    verify(patch(raw, "com.zertex.mod.ModProvider", "com.chess.mod.zertex.init", False,
                  clone_package="com.chess.mod", clone_label="Chess Mod"),
-           "com.chessmod.ModProvider", "com.chess.mod.chessmod.init")
+           "com.zertex.mod.ModProvider", "com.chess.mod.zertex.init")
     print("selftest OK")
 
 

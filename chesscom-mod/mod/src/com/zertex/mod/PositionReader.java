@@ -1,4 +1,7 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
 import android.view.View;
 import android.view.ViewGroup;

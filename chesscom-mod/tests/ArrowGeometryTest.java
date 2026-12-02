@@ -1,6 +1,9 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
-/** Run with: java -cp build/test com.chessmod.ArrowGeometryTest */
+/** Run with: java -cp build/test com.zertex.mod.ArrowGeometryTest */
 public final class ArrowGeometryTest {
 
     public static void main(String[] args) {

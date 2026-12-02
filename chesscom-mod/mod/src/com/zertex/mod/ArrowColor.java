@@ -1,4 +1,7 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
 /**
  * Quality colours for the MultiPV arrows, kept free of Android imports so the

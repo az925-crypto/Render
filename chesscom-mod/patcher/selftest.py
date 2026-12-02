@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
 """End-to-end check of the patcher: aapt2 -> AXML patch -> zip rewrite -> v2 sign.
 
 Runs on the CI machine (needs aapt2, apksigner and android.jar) and produces a
@@ -90,7 +91,7 @@ def provider_present(manifest_raw):
             continue
         for attr in manifest.attributes(chunk):
             if (manifest.pool.get(attr["name"]) == "name"
-                    and manifest.pool.get(attr["data"]) == "com.chessmod.ModProvider"):
+                    and manifest.pool.get(attr["data"]) == "com.zertex.mod.ModProvider"):
                 return True
     return False
 
@@ -122,7 +123,7 @@ def main(argv):
             run([sdk_tool("aapt2"), "link", "--manifest", source,
                  "-I", android_jar(), "-o", unsigned])
             manifest = read_entry(unsigned, "AndroidManifest.xml")
-        patched = patch(manifest, "com.chessmod.ModProvider", "com.chessmod.init", False)
+        patched = patch(manifest, "com.zertex.mod.ModProvider", "com.zertex.mod.init", False)
         if not provider_present(patched):
             raise SystemExit("selftest: injected provider not found in patched manifest")
 
@@ -131,7 +132,7 @@ def main(argv):
         rebuilt = os.path.join(work, "rebuilt.apk")
         apkzip.rewrite(unsigned, rebuilt, replace={"AndroidManifest.xml": patched},
                        add=[("classes2.dex", dex, False),
-                            ("lib/arm64-v8a/libstockfish.so", b"\x7fELF" + b"\0" * 4096, True)])
+                            ("lib/arm64-v8a/libzertex.so", b"\x7fELF" + b"\0" * 4096, True)])
         apkzip.verify(rebuilt)
         with zipfile.ZipFile(rebuilt) as archive:
             if archive.testzip() is not None:
@@ -156,10 +157,10 @@ def main(argv):
             index = apkzip.parse(fp)
             stored = {entry.name: entry for entry in index.entries}
         for name in ("AndroidManifest.xml", "classes2.dex",
-                     "lib/arm64-v8a/libstockfish.so"):
+                     "lib/arm64-v8a/libzertex.so"):
             if name not in stored:
                 raise SystemExit("selftest: %s missing from signed APK" % name)
-        if stored["lib/arm64-v8a/libstockfish.so"].data_offset % 4:
+        if stored["lib/arm64-v8a/libzertex.so"].data_offset % 4:
             raise SystemExit("selftest: native library is not 4-byte aligned")
         print("selftest ok: AXML patch + zip rewrite + v2 signature verified")
         return 0

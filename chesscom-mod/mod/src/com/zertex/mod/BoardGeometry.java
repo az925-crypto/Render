@@ -1,4 +1,7 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
 /** Pixel-centre maths kept free of Android imports so it can be tested on the JVM. */
 final class BoardGeometry {

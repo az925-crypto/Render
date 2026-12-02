@@ -1,4 +1,7 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
@@ -28,8 +31,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * Graphite Dark panel: a solid card added to the activity's own decor view, so
- * it lives inside chess.com's window instead of a SYSTEM_ALERT_WINDOW overlay.
+ * Ink Matrix + Glass panel: a solid card added to the activity's own decor
+ * view, so it lives inside chess.com's window instead of a
+ * SYSTEM_ALERT_WINDOW overlay.
  *
  * Everything is built in code; the patcher never touches Chess.com's resources.
  */
@@ -93,6 +97,7 @@ final class Panel {
     private static final int C_MUTED = 0xFF7A8296;
     private static final int C_ACCENT = 0xFF38BDF8;
     private static final int C_POS = 0xFF4CC38A;
+    private static final int C_ALERT = 0xFFFF7A7A;
     private static final int C_TRACK = 0xFF1B2232;
     private static final int C_ON_LIGHT = 0xFF07090E;
     private static final int C_BADGE_BEST = 0x2E38BDF8;
@@ -131,6 +136,8 @@ final class Panel {
     private ChoiceRow timeRow;
     private LinearLayout advancedSection;
     private TextView advancedToggle;
+    private TextView buildLine;
+    private TextView certLine;
     private FrameLayout bubble;
 
     private ViewGroup attachedTo;
@@ -203,6 +210,7 @@ final class Panel {
         setGlass(glass, false);
         setSide(false);
         setMinimized(false);
+        loadProvenance(activity);
     }
 
     // ---------------------------------------------------------------- header
@@ -220,8 +228,9 @@ final class Panel {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         bar.addView(iconBox, lp(dp(22), dp(22)));
 
-        TextView title = text(a, "Engine", 12.5f, C_TEXT, MEDIUM);
+        TextView title = text(a, Brand.AUTHOR, 12.5f, C_TEXT, MEDIUM);
         title.setSingleLine(true);
+        title.setContentDescription("Panel engine " + Brand.AUTHOR);
         LinearLayout.LayoutParams titleLp = lp(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         titleLp.leftMargin = dp(6);
@@ -599,9 +608,9 @@ final class Panel {
         LinearLayout creditRow = new LinearLayout(a);
         creditRow.setOrientation(LinearLayout.HORIZONTAL);
         creditRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView credit = text(a, "Dibuat oleh Zertex", 11.5f, C_TEXT, MEDIUM);
+        TextView credit = text(a, "Dibuat oleh " + Brand.AUTHOR, 11.5f, C_TEXT, MEDIUM);
         credit.setSingleLine(true);
-        TextView version = text(a, "v2.5", 10, C_MUTED, MONO);
+        TextView version = text(a, "v" + Brand.VERSION, 10, C_MUTED, MONO);
         creditRow.addView(credit, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         creditRow.addView(version, lp(LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -609,13 +618,37 @@ final class Panel {
         card.addView(creditRow, lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        TextView tagline = text(a, "Zertex \u00b7 Stockfish NNUE Overlay", 10.5f, C_MUTED,
-                Typeface.DEFAULT);
+        TextView tagline = text(a, Brand.AUTHOR + " \u00b7 Stockfish NNUE Overlay", 10.5f,
+                C_MUTED, Typeface.DEFAULT);
         tagline.setSingleLine(true);
         LinearLayout.LayoutParams taglineLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         taglineLp.topMargin = dp(2);
         card.addView(tagline, taglineLp);
+
+        buildLine = text(a, "Build \u2026", 9.5f, C_MUTED, MONO);
+        buildLine.setSingleLine(true);
+        LinearLayout.LayoutParams buildLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        buildLp.topMargin = dp(4);
+        card.addView(buildLine, buildLp);
+
+        certLine = text(a, "Signature \u2026", 9.5f, C_MUTED, MONO);
+        certLine.setSingleLine(true);
+        LinearLayout.LayoutParams certLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        certLp.topMargin = dp(1);
+        card.addView(certLine, certLp);
+
+        if (!Brand.creditIntact()) {
+            TextView warning = text(a, "KREDIT DIUBAH \u2014 bukan rilis resmi "
+                    + Brand.ORIGINAL, 9.5f, C_ALERT, MEDIUM);
+            warning.setSingleLine(false);
+            LinearLayout.LayoutParams warningLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            warningLp.topMargin = dp(4);
+            card.addView(warning, warningLp);
+        }
 
         LinearLayout.LayoutParams cardLp = lp(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -623,6 +656,36 @@ final class Panel {
         content.addView(card, cardLp);
 
         return panel;
+    }
+
+    private void loadProvenance(final Activity activity) {
+        final Context context = activity.getApplicationContext();
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final BuildInfo.Info info = BuildInfo.probe(context);
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        applyProvenance(info);
+                    }
+                });
+            }
+        }, "zertex-provenance");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void applyProvenance(BuildInfo.Info info) {
+        if (buildLine != null) {
+            buildLine.setText("Build " + info.dexShort() + " \u00b7 dex");
+        }
+        if (certLine != null) {
+            boolean official = info.officialSignature;
+            certLine.setText((official ? "Signature resmi \u00b7 " : "Signature lain \u00b7 ")
+                    + info.certShort());
+            certLine.setTextColor(official ? C_MUTED : C_ALERT);
+        }
     }
 
     private void addSetting(LinearLayout content, View row) {
@@ -636,7 +699,7 @@ final class Panel {
         FrameLayout frame = new FrameLayout(a);
         KnightIcon knight = new KnightIcon(a);
         frame.addView(knight, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        frame.setContentDescription("Buka panel engine");
+        frame.setContentDescription("Buka panel engine " + Brand.AUTHOR);
         frame.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {

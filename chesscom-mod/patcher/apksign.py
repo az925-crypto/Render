@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
 """APK Signature Scheme v2 signer, no Java and no external tools.
 
 Android 11+ refuses v1-only signatures for apps targeting API 30+, so the

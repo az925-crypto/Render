@@ -1,6 +1,9 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
-/** Run with: java -cp build/test com.chessmod.EvalMathTest */
+/** Run with: java -cp build/test com.zertex.mod.EvalMathTest */
 public final class EvalMathTest {
 
     public static void main(String[] args) {

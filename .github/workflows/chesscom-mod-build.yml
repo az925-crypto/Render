@@ -44,7 +44,7 @@ jobs:
           JAR="$ANDROID_HOME/platforms/android-35/android.jar"
           mkdir -p build/classes build/dex
           javac -source 8 -target 8 -bootclasspath "$JAR" \
-            -d build/classes mod/src/com/chessmod/*.java
+            -d build/classes mod/src/com/zertex/mod/*.java
           find build/classes -name '*.class' -print0 | \
             xargs -0 "$BT/d8" --min-api 28 --lib "$JAR" --output build/dex
           cp build/dex/classes.dex patcher/classes.dex
@@ -53,13 +53,15 @@ jobs:
       - name: Arrow geometry test
         run: |
           mkdir -p build/test
-          javac -d build/test mod/src/com/chessmod/BoardGeometry.java \
-            mod/src/com/chessmod/ArrowColor.java mod/src/com/chessmod/EvalMath.java \
+          javac -d build/test mod/src/com/zertex/mod/BoardGeometry.java \
+            mod/src/com/zertex/mod/ArrowColor.java mod/src/com/zertex/mod/EvalMath.java \
+            mod/src/com/zertex/mod/Brand.java \
             tests/ArrowGeometryTest.java tests/ArrowColorTest.java \
-            tests/EvalMathTest.java
-          java -cp build/test com.chessmod.ArrowGeometryTest
-          java -cp build/test com.chessmod.ArrowColorTest
-          java -cp build/test com.chessmod.EvalMathTest
+            tests/EvalMathTest.java tests/BrandTest.java
+          java -cp build/test com.zertex.mod.ArrowGeometryTest
+          java -cp build/test com.zertex.mod.ArrowColorTest
+          java -cp build/test com.zertex.mod.EvalMathTest
+          java -cp build/test com.zertex.mod.BrandTest
 
       - name: Self-test (AXML, zip, v2 signature)
         run: python3 patcher/selftest.py
@@ -101,12 +103,24 @@ jobs:
         run: |
           set -euo pipefail
           TAG="chesscom-mod-v1.0.0"
+          NOTES="build/release-notes.md"
+          DEX_SHA="$(sha256sum patcher/classes.dex | cut -d' ' -f1)"
+          PATCHER_SHA="$(sha256sum dist/chesscom-mod.sh | cut -d' ' -f1)"
+          {
+            cat docs/release-notes.md
+            echo ""
+            echo "## Build fingerprint"
+            echo ""
+            echo "- \`classes.dex\` SHA-256: \`$DEX_SHA\`"
+            echo "- \`chesscom-mod.sh\` SHA-256: \`$PATCHER_SHA\`"
+            echo "- APK certificate SHA-256: \`DE:7A:4F:E0:42:18:21:86:D7:E7:6E:4C:43:D7:8D:B4:3D:72:AB:13:F3:7A:95:49:B2:68:C3:EC:37:54:F4:7E\`"
+          } > "$NOTES"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/chesscom-mod.sh build/libstockfish.so --clobber
-            gh release edit "$TAG" --notes-file docs/release-notes.md \
-              --title "Chess.com In-App Engine Patcher v2.5"
+            gh release edit "$TAG" --notes-file "$NOTES" \
+              --title "Chess.com In-App Engine Patcher v2.6"
           else
             gh release create "$TAG" dist/chesscom-mod.sh build/libstockfish.so \
-              --title "Chess.com In-App Engine Patcher v2.5" \
-              --notes-file docs/release-notes.md
+              --title "Chess.com In-App Engine Patcher v2.6" \
+              --notes-file "$NOTES"
           fi

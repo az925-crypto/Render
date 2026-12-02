@@ -1,6 +1,9 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
-/** Run with: java -cp build/test com.chessmod.ArrowColorTest */
+/** Run with: java -cp build/test com.zertex.mod.ArrowColorTest */
 public final class ArrowColorTest {
 
     public static void main(String[] args) {

@@ -1,4 +1,7 @@
-package com.chessmod;
+/*
+ * Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
+ */
+package com.zertex.mod;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -12,7 +15,7 @@ import java.util.Map;
 /**
  * Stockfish over a UCI pipe.
  *
- * The engine ships as lib/arm64-v8a/libstockfish.so (extractNativeLibs is true
+ * The engine ships as lib/arm64-v8a/libzertex.so (extractNativeLibs is true
  * in chess.com's manifest), so the binary lands in nativeLibraryDir, the one
  * place the app is still allowed to execve() from on Android 10+.
  *
@@ -206,7 +209,7 @@ final class Engine {
             public void run() {
                 loop();
             }
-        }, "chessmod-engine");
+        }, "zertex-engine");
         worker.setDaemon(true);
         worker.start();
     }
@@ -232,6 +235,10 @@ final class Engine {
                     time = timeLimit;
                     threadCount = threads;
                     hashSize = hashMb;
+                }
+                if (!Brand.creditIntact()) {
+                    emit(gen, null, null, "Build bukan rilis resmi " + Brand.ORIGINAL);
+                    return;
                 }
                 if (stdout == null || process == null) {
                     if (!boot()) {
@@ -281,9 +288,9 @@ final class Engine {
     private boolean boot() throws Exception {
         File dir = ModRuntime.app.getApplicationInfo().nativeLibraryDir == null
                 ? null : new File(ModRuntime.app.getApplicationInfo().nativeLibraryDir);
-        File binary = dir == null ? null : new File(dir, "libstockfish.so");
+        File binary = dir == null ? null : new File(dir, "libzertex.so");
         if (binary == null || !binary.isFile()) {
-            L.i("engine: libstockfish.so not found");
+            L.i("engine: libzertex.so not found");
             return false;
         }
         if (!binary.canExecute()) {

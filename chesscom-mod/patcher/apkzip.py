@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Zertex chess.com mod - Copyright (c) 2026 Zertex. See LICENSE.
 """ZIP reader/writer that moves entries without touching their bytes.
 
 ``zipfile`` recompresses everything on write. A patched APK must keep every

@@ -21,9 +21,10 @@ decompiled or rebuilt.
 
 | Change | Where |
 |---|---|
-| `com.chessmod.ModProvider` declared as the last provider | `AndroidManifest.xml` |
+| `com.zertex.mod.ModProvider` declared as the last provider | `AndroidManifest.xml` |
 | Panel, reflection and UCI code as `classesN.dex` (next free slot) | base APK |
-| Stockfish 19 binary | `lib/arm64-v8a/libstockfish.so` in the base APK |
+| Stockfish 19 binary as `lib/arm64-v8a/libzertex.so` | base APK |
+| `LICENSE` notice as `assets/zertex-license.txt` | base APK |
 
 - The provider's `onCreate()` runs at process start, before any activity, so it
   can register lifecycle callbacks and attach the panel to whichever activity
@@ -49,7 +50,14 @@ decompiled or rebuilt.
   method only disables the panel; it cannot crash chess.com.
 - chess.com sets `extractNativeLibs=true`, so Stockfish lands in
   `nativeLibraryDir`, the one app-owned path Android 10+ still lets an app
-  execute.
+  execute. The APK entry is renamed to `libzertex.so`; the loader in the dex
+  asks for that name, so a build that renames the library without also editing
+  the loader cannot start the engine. The downloaded binary itself is still the
+  official Stockfish `libstockfish.so`.
+- The panel header and credit card always show **Zertex**; the drawer also
+  shows the injected dex hash and the APK signing certificate. If the author
+  string is changed without updating its seal, the panel warns and the engine
+  refuses to search.
 - Every untouched zip entry keeps its original bytes, compression method and
   timestamps. The signature is emitted by a small pure-Python v2 signer, so the
   patcher runs in Termux without Java or the Android SDK.
@@ -71,7 +79,7 @@ the base and every split with the same key and you install them together.
 
 The patcher is version-tolerant but assumes the class names in
 `PositionReader`. If a future chess.com release renames them, check
-`adb logcat -s ChessMod`.
+`adb logcat -s ZertexMod`.
 
 ## Get the bundle
 
@@ -167,7 +175,7 @@ at 76% opacity; tap the bubble to bring the panel and its arrows back.
 
 - A future chess.com update can rename the board class or position accessor. The
   panel then stays on "posisi belum terbaca" instead of crashing; check
-  `adb logcat -s ChessMod` and update `PositionReader`.
+  `adb logcat -s ZertexMod` and update `PositionReader`.
 - The re-signed app may fail Play Integrity / Firebase App Check. Some online
   features may refuse to work even though the UI opens.
 - Online engine assistance violates chess.com's rules; use it for review, bot
@@ -189,7 +197,7 @@ Locally (needs JDK 17 and Android SDK build-tools 35 + platform 35):
 cd chesscom-mod
 javac -source 8 -target 8 \
     -bootclasspath "$ANDROID_HOME/platforms/android-35/android.jar" \
-    -d build/classes mod/src/com/chessmod/*.java
+    -d build/classes mod/src/com/zertex/mod/*.java
 find build/classes -name '*.class' -print0 | \
     xargs -0 "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 28 \
     --lib "$ANDROID_HOME/platforms/android-35/android.jar" --output build/dex
@@ -201,7 +209,8 @@ bash scripts/make_patcher.sh
 ## Files
 
 ```
-mod/src/com/chessmod/   Java injected into the app
+mod/src/com/zertex/mod/   Java injected into the app
+LICENSE                  Zertex source-available license (bundled into the APK)
 patcher/apkzip.py       raw zip reader/writer (no recompression of old entries)
 patcher/axml_patch.py   recursive binary-XML manifest editor
 patcher/apksign.py      APK Signature Scheme v2 signer (RSA/SHA-256)
@@ -210,6 +219,31 @@ patcher/selftest.py     aapt2 -> patch -> sign -> apksigner verify
 scripts/make_patcher.sh assembles dist/chesscom-mod.sh
 keystore/               public signing material (no secret; see README there)
 ```
+
+## Authorship & license
+
+This project is by **Zertex**. The official source is
+[github.com/az925-crypto/Render](https://github.com/az925-crypto/Render), and
+the only official downloads are the assets attached to the
+[`chesscom-mod-v1.0.0`](https://github.com/az925-crypto/Render/releases/tag/chesscom-mod-v1.0.0)
+release.
+
+- The injected provider is `com.zertex.mod.ModProvider`, the engine entry is
+  `lib/arm64-v8a/libzertex.so`, and the license asset is
+  `assets/zertex-license.txt`.
+- The official APK signing certificate SHA-256 is
+  `DE:7A:4F:E0:42:18:21:86:D7:E7:6E:4C:43:D7:8D:B4:3D:72:AB:13:F3:7A:95:49:B2:68:C3:EC:37:54:F4:7E`.
+- Release notes publish the SHA-256 of `classes.dex`; the drawer shows the
+  first 12 hex characters as `Build ...`. A different hash means the dex was
+  rebuilt, even if the visible credits were kept.
+- [`LICENSE`](LICENSE) forbids rebranding, removing credits, paid
+  redistribution and distributing modified builds.
+
+No client-side check can stop a determined repacker: the dex can be patched and
+the panel can be rebuilt. The checks are speed bumps plus evidence. If a build
+does not show Zertex, or its `Build` hash does not match the official release,
+treat it as an unofficial copy. The release page and this repository are the
+authoritative source.
 
 ## Signing key
 
@@ -221,6 +255,8 @@ you produced yourself.
 
 ## Engine licence
 
-Stockfish is GPLv3. The binary is fetched from the official
+The patcher and injected code are source-available under the
+[Zertex license](LICENSE): personal use, no rebranding, no paid redistribution.
+Stockfish is GPLv3; the binary is fetched from the official
 [Stockfish 19 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19);
 source is available there. The patcher itself is not affiliated with chess.com.
