@@ -64,9 +64,9 @@ jobs:
           set -euo pipefail
           apksigner verify --print-certs "$OUT_ASSET" | tee /tmp/certs.txt
           grep -qi "$CERT_SHA256" /tmp/certs.txt
-          aapt dump badging "$OUT_ASSET" | head -1 | tee /tmp/badging.txt
-          grep -q "com.t2ksports.nba2k20and" /tmp/badging.txt
-          grep -q "versionCode='98'" /tmp/badging.txt
+          aapt dump badging "$OUT_ASSET" > /tmp/badging.txt 2>/dev/null || true
+          cat /tmp/badging.txt | head -3
+          grep -q "package: name='com.t2ksports.nba2k20and' versionCode='98'" /tmp/badging.txt
           echo "embedded save sha256 (must be 3f207dc1eabbaa52243facea8d89adc40801dff2fcb3c9fd52837ba226f4b27e):"
           unzip -p "$OUT_ASSET" assets/mc_tw170.cmg | sha256sum
           unzip -p "$OUT_ASSET" classes2.dex > /tmp/c2.dex
