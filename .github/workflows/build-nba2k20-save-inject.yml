@@ -6,6 +6,34 @@ on:
       - 'nba2k20-save-inject/**'
       - '.github/workflows/build-nba2k20-save-inject.yml'
   workflow_dispatch:
+    inputs:
+      player_lod:
+        description: 'Player LOD (0 = leave game setting, 1 = lowest, 4 = highest)'
+        required: true
+        default: '1'
+        type: choice
+        options:
+          - '0'
+          - '1'
+          - '2'
+          - '3'
+          - '4'
+      cloth_mode:
+        description: 'Cloth path (static = no cloth sim, default = leave game setting)'
+        required: true
+        default: 'static'
+        type: choice
+        options:
+          - 'static'
+          - 'default'
+      skip_popup:
+        description: 'Skip the PlayerLod=1 height-edit popup'
+        required: true
+        default: 'yes'
+        type: choice
+        options:
+          - 'yes'
+          - 'no'
 
 permissions:
   contents: write
@@ -14,13 +42,17 @@ env:
   BASE_TAG: nba2k20-base-v98
   BASE_ASSET: base-v98.apk
   BASE_SHA256: 135a703df5fae3ea3bb8a4e2f88d4baa855772a73e3c299dfa6552897e33ef5d
-  OUT_ASSET: NBA2K20-TIMBERWOLVES-170-v2.apk
+  OUT_ASSET: NBA2K20-TIMBERWOLVES-170-v3.apk
   OUT_TAG: nba2k20-timberwolves-v1
   CERT_SHA256: a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PLAYER_LOD: ${{ github.event.inputs.player_lod || '1' }}
+      CLOTH_MODE: ${{ github.event.inputs.cloth_mode || 'static' }}
+      SKIP_HEIGHT_POPUP: ${{ github.event.inputs.skip_popup || 'yes' }}
     defaults:
       run:
         working-directory: nba2k20-save-inject
@@ -71,6 +103,29 @@ jobs:
           unzip -p "$OUT_ASSET" assets/mc_tw170.cmg | sha256sum
           unzip -p "$OUT_ASSET" classes2.dex > /tmp/c2.dex
           dexdump /tmp/c2.dex | grep -q SaveInstaller
+          unzip -p "$OUT_ASSET" lib/arm64-v8a/libnba2k20_clean_opt.so > /tmp/lib.so
+          python3 - <<'PY'
+          import os, sys
+          lib = open('/tmp/lib.so', 'rb').read()
+          lod = int(os.environ['PLAYER_LOD'])
+          cloth = os.environ['CLOTH_MODE']
+          skip = os.environ['SKIP_HEIGHT_POPUP'].lower() in ('1', 'yes', 'true', 'on')
+          if lod:
+              getter = ((0x52800000 | (lod << 5)).to_bytes(4, 'little')
+                        + bytes.fromhex('1f2003d51f2003d5c0035fd6')).hex()
+          else:
+              getter = '48c200d008213891000540b9c0035fd6'
+          checks = {
+              0xf1bdf8: getter,
+              0xde6c18: 'f3030032' if cloth == 'static' else 'f303002a',
+              0xe9944c: '09000014' if (lod == 1 and skip) else '21010054',
+          }
+          for off, want in checks.items():
+              got = lib[off:off + len(want) // 2].hex()
+              if got != want:
+                  sys.exit(f'bad native patch at 0x{off:x}: {got} != {want}')
+          print(f'native LOD patches verified (lod={lod} cloth={cloth} skip={skip})')
+          PY
 
       - name: Upload release
         env:
@@ -80,7 +135,7 @@ jobs:
           gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$OUT_TAG" -R "$GITHUB_REPOSITORY" \
               --title "NBA2K20 Timberwolves 170 Save" \
-              --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170, tinggi 170 cm, Minnesota Timberwolves." \
+              --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170, tinggi 170,18 cm, Minnesota Timberwolves." \
               --latest=false
           gh release upload "$OUT_TAG" -R "$GITHUB_REPOSITORY" "$OUT_ASSET" --clobber
           gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[] | .name + " " + (.size|tostring)'
@@ -88,7 +143,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NBA2K20-TIMBERWOLVES-170-v2
-          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170-v2.apk
+          name: NBA2K20-TIMBERWOLVES-170-v3
+          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170-v3.apk
           compression-level: 0
           retention-days: 14

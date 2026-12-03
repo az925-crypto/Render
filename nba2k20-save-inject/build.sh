@@ -7,14 +7,21 @@
 #   1. disassemble classes2.dex
 #   2. add SaveInstaller + hook MTDataFilesProvider.onCreate
 #   3. reassemble classes2.dex
-#   4. replace it inside the APK, drop the old signature, add the save asset
-#   5. zipalign + sign with the AOSP testkey (same cert as the installed APK)
+#   4. byte-patch libnba2k20_clean_opt.so (permanent lowest player/cloth LOD)
+#   5. replace both entries inside the APK, drop the old signature, add the save asset
+#   6. zipalign + sign with the AOSP testkey (same cert as the installed APK)
 set -euo pipefail
 
 BASE_APK="${1:-base.apk}"
 OUT_APK="${2:-NBA2K20-TIMBERWOLVES-170.apk}"
 WORK="work"
 SMALI_TOOLS="https://bitbucket.org/JesusFreke/smali/downloads"
+
+# Native quality settings (override from the workflow inputs if desired).
+PLAYER_LOD="${PLAYER_LOD:-1}"          # 0 = leave alone, 1..4 = force this LOD
+CLOTH_MODE="${CLOTH_MODE:-static}"     # static = no cloth sim, default = leave alone
+SKIP_HEIGHT_POPUP="${SKIP_HEIGHT_POPUP:-1}"
+export PLAYER_LOD CLOTH_MODE SKIP_HEIGHT_POPUP
 
 if [ ! -f "$BASE_APK" ]; then
   echo "base apk not found: $BASE_APK" >&2
@@ -43,9 +50,16 @@ echo "== assembling classes2.dex"
 java -jar "$WORK/smali.jar" a -a 28 -j "$(nproc)" -o "$WORK/dex/classes2.dex" "$WORK/smali"
 ls -l "$WORK/dex/classes2.dex"
 
-echo "== repacking APK (only two entries change)"
+echo "== repacking APK (three entries change)"
 cp "$BASE_APK" "$WORK/unsigned.apk"
 (cd "$WORK/dex" && zip -q -X ../unsigned.apk classes2.dex)
+
+echo "== patching native lib (player_lod=$PLAYER_LOD cloth_mode=$CLOTH_MODE skip_popup=$SKIP_HEIGHT_POPUP)"
+mkdir -p "$WORK/lib/arm64-v8a"
+python3 patch_native.py "$BASE_APK" "$WORK/lib/arm64-v8a/libnba2k20_clean_opt.so"
+(cd "$WORK" && zip -q -X unsigned.apk lib/arm64-v8a/libnba2k20_clean_opt.so)
+unzip -p "$WORK/unsigned.apk" lib/arm64-v8a/libnba2k20_clean_opt.so | cmp - "$WORK/lib/arm64-v8a/libnba2k20_clean_opt.so"
+unzip -v "$WORK/unsigned.apk" lib/arm64-v8a/libnba2k20_clean_opt.so | tail -1
 
 # old signature must go, otherwise apksigner produces a broken v1 signature
 zip -q -d "$WORK/unsigned.apk" 'META-INF/MANIFEST.MF' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' || true

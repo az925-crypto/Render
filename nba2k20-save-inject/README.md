@@ -12,6 +12,9 @@ Isi save: **MC TIMBERWOLVES 170**
 - Tim Minnesota Timberwolves (team ID 26)
 - Roster NBA2K25 FINAL ROSTER sudah ikut di dalam file `.CMG`
 
+Mulai **v3**, kualitas model pemain dan kaos dipaksa ke level paling rendah
+secara permanen, termasuk di MyCareer (lihat *Patch kualitas pemain/kaos*).
+
 README utama di root repo tidak diubah. Folder ini berdiri sendiri dan hanya
 menambah file baru.
 
@@ -33,6 +36,8 @@ Perubahan yang dilakukan:
    (tulis ke file `.tmp` dulu, lalu rename, semua error ditelan supaya game
    tidak ikut crash).
 4. Asset `assets/mc_tw170.cmg` ditambahkan ke APK.
+5. Patch native `lib/arm64-v8a/libnba2k20_clean_opt.so` untuk memaksa LOD
+   pemain/kaos paling rendah (lihat bagian di bawah).
 
 ### Kenapa ada dua lapis perbaikan
 
@@ -67,6 +72,43 @@ Ini memperbaiki masalah versi pertama: dulu save lama tidak pernah diganti
 kalau file dengan nama yang sama sudah ada, sehingga game bisa membuka save
 lama (76ers, ±201 cm).
 
+### Patch kualitas pemain/kaos (v3)
+
+Kualitas model pemain dan kaos secara default dipaksa ke level paling rendah
+dan tidak bisa dinaikkan lagi lewat menu Video Settings maupun mod menu,
+termasuk saat bermain MyCareer. Nilainya bisa diubah lewat *Pengaturan custom*
+di bawah. Tiga patch kecil ditulis langsung ke `.text`
+`libnba2k20_clean_opt.so` (offset file = alamat virtual, jadi tidak ada layout
+yang bergeser dan offset mod menu tetap valid):
+
+1. `VideoSettings_GetPlayerLod` (`0xf1bdf8`) selalu mengembalikan `1`
+   (Player LOD terendah).
+2. `GlobalData_SetPlayerLod` (`0xde6c18`) selalu menyimpan `1`, jadi jalur
+   aset `_static_hi.iff` (tanpa cloth simulation) yang dipakai, bukan jalur
+   cloth-sim. Ini yang membuat kaos tidak lagi memakai simulasi kain.
+3. Dialog `PlayerLod == 1` di handler edit tinggi (`0xe9944c`) dilewati,
+   supaya patch ini tidak memunculkan popup baru.
+
+Patch hanya mengubah byte instruksi di dalam fungsi yang sudah ada; ukuran
+file dan semua offset lain tidak berubah.
+
+### Pengaturan custom (v3)
+
+Nilai patch bisa diatur tanpa mengubah kode, lewat workflow:
+
+1. Buka tab **Actions** → **Build NBA2K20 Save Inject** → **Run workflow**.
+2. Pilih:
+   - **Player LOD** — `0` = jangan paksa (pakai setting game), `1` = paling
+     rendah, `2`–`4` = makin tinggi.
+   - **Cloth mode** — `static` = paksa jalur tanpa cloth simulation (paling
+     rendah), `default` = ikuti setting video game.
+   - **Skip popup** — `yes`/`no`; popup edit tinggi hanya muncul saat
+     PlayerLod = 1.
+3. Jalankan. Asset `NBA2K20-TIMBERWOLVES-170-v3.apk` di release diperbarui
+   dengan pengaturan itu.
+
+Default kalau tidak memilih: Player LOD `1`, cloth `static`, popup `yes`.
+
 ## Build
 
 Build hanya lewat GitHub Action, sesuai aturan repo.
@@ -75,8 +117,9 @@ Build hanya lewat GitHub Action, sesuai aturan repo.
    SHA-256 dicek di workflow). APK itu adalah
    `NBA2K27 FIX BLACK SKIN 12 SCOREBOARD MOD MENU_sign.apk` v98.
 2. Workflow **Build NBA2K20 Save Inject** menjalankan `build.sh`:
-   baksmali `classes2.dex` → patch smali → smali assemble → ganti entry di APK
-   → hapus signature lama → tambah asset save → `zipalign` → `apksigner`.
+   baksmali `classes2.dex` → patch smali → smali assemble → patch native
+   `libnba2k20_clean_opt.so` → ganti entry di APK → hapus signature lama →
+   tambah asset save → `zipalign` → `apksigner`.
 3. APK hasil build diunggah ke release `nba2k20-timberwolves-v1`.
 
 Signing memakai AOSP public testkey (`keys/testkey.pk8` + `keys/testkey.x509.pem`),
@@ -86,7 +129,7 @@ karena APK yang terpasang di HP memang ditandatangani dengan sertifikat itu
 
 ## Cara pasang
 
-1. Unduh `NBA2K20-TIMBERWOLVES-170-v2.apk` dari release
+1. Unduh `NBA2K20-TIMBERWOLVES-170-v3.apk` dari release
    `nba2k20-timberwolves-v1`.
 2. Pasang seperti biasa (boleh menimpa aplikasi yang sudah ada).
 3. Buka game sekali. Save `MC TIMBERWOLVES 170` langsung ada di daftar save,
@@ -109,6 +152,7 @@ Catatan:
 | `smali/pers/shengsheng/windowmod/AutoFix.smali` | start thread patch memori |
 | `smali/pers/shengsheng/windowmod/AutoFix$1.smali` | loop patch tinggi + tim |
 | `patch_smali.py` | menambah class di atas + hook `MTDataFilesProvider.onCreate()` |
+| `patch_native.py` | patch LOD pemain/kaos di `libnba2k20_clean_opt.so` |
 | `build.sh` | seluruh proses build dan signing |
 | `keys/` | AOSP testkey (publik) untuk signing |
 | `../.github/workflows/build-nba2k20-save-inject.yml` | workflow GitHub Action |
@@ -119,5 +163,8 @@ Catatan:
   `com.t2ksports.nba2k20and`. Base APK lain butuh penyesuaian.
 - Patch memori memakai alamat tetap dari mod menu bawaan APK ini. Kalau base
   APK diganti versi lain, alamatnya harus dicek ulang.
-- Verifikasi akhir harus di HP: cek save muncul, tinggi 170 cm, tim
-  Timberwolves, dan roster 2K25.
+- Patch grafis v3 hanya mengubah LOD pemain/kaos. Kalau tinggi MC di layar
+  masih terbaca lain, itu masalah terpisah dari patch grafis; file save tetap
+  berisi 170,18 cm.
+- Verifikasi akhir harus di HP: cek save muncul, kualitas kaos turun dan tetap
+  rendah di MyCareer, tim Timberwolves, dan roster 2K25.
