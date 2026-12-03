@@ -1,0 +1,94 @@
+name: Build NBA2K20 Save Inject
+
+on:
+  push:
+    paths:
+      - 'nba2k20-save-inject/**'
+      - '.github/workflows/build-nba2k20-save-inject.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BASE_TAG: nba2k20-base-v98
+  BASE_ASSET: base-v98.apk
+  BASE_SHA256: 135a703df5fae3ea3bb8a4e2f88d4baa855772a73e3c299dfa6552897e33ef5d
+  OUT_ASSET: NBA2K20-TIMBERWOLVES-170.apk
+  OUT_TAG: nba2k20-timberwolves-v1
+  CERT_SHA256: a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nba2k20-save-inject
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android build tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install build-tools
+        run: |
+          sdkmanager --licenses >/dev/null 2>&1 || true
+          yes | sdkmanager "build-tools;35.0.0" >/dev/null
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Download base APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "$BASE_TAG" -R "$GITHUB_REPOSITORY" -p "$BASE_ASSET" -O base.apk --clobber
+          echo "$BASE_SHA256  base.apk" | sha256sum -c -
+
+      - name: Patch and sign
+        run: |
+          set -euo pipefail
+          chmod +x build.sh
+          ./build.sh base.apk "$OUT_ASSET"
+
+      - name: Verify output
+        run: |
+          set -euo pipefail
+          apksigner verify --print-certs "$OUT_ASSET" | tee /tmp/certs.txt
+          grep -qi "$CERT_SHA256" /tmp/certs.txt
+          aapt dump badging "$OUT_ASSET" | head -1 | tee /tmp/badging.txt
+          grep -q "com.t2ksports.nba2k20and" /tmp/badging.txt
+          grep -q "versionCode='98'" /tmp/badging.txt
+          echo "embedded save sha256 (must be 3f207dc1eabbaa52243facea8d89adc40801dff2fcb3c9fd52837ba226f4b27e):"
+          unzip -p "$OUT_ASSET" assets/mc_tw170.cmg | sha256sum
+          unzip -p "$OUT_ASSET" classes2.dex > /tmp/c2.dex
+          dexdump /tmp/c2.dex | grep -q SaveInstaller
+
+      - name: Upload release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$OUT_TAG" -R "$GITHUB_REPOSITORY" \
+              --title "NBA2K20 Timberwolves 170 Save" \
+              --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170, tinggi 170 cm, Minnesota Timberwolves." \
+              --latest=false
+          gh release upload "$OUT_TAG" -R "$GITHUB_REPOSITORY" "$OUT_ASSET" --clobber
+          gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[] | .name + " " + (.size|tostring)'
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBA2K20-TIMBERWOLVES-170
+          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170.apk
+          compression-level: 0
+          retention-days: 14
