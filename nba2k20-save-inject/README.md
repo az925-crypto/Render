@@ -8,7 +8,7 @@ Manager.
 Isi save: **MC TIMBERWOLVES 170**
 
 - Tinggi 170,18 cm (tepat 67 inci / 5'7")
-- Berat 133 kg (bawaan template)
+- Berat 133 lb (bawaan template, ±60 kg)
 - Tim Minnesota Timberwolves (team ID 26)
 - Roster NBA2K25 FINAL ROSTER sudah ikut di dalam file `.CMG`
 
@@ -25,7 +25,8 @@ sebelum `Application.onCreate()`.
 
 Perubahan yang dilakukan:
 
-1. Tambah class `pers.shengsheng.windowmod.SaveInstaller` ke `classes2.dex`.
+1. Tambah class `pers.shengsheng.windowmod.SaveInstaller` dan
+   `pers.shengsheng.windowmod.AutoFix` ke `classes2.dex`.
 2. Panggil `SaveInstaller.install(context)` dari `MTDataFilesProvider.onCreate()`.
 3. `SaveInstaller` menyalin asset `mc_tw170.cmg` ke
    `/data/data/com.t2ksports.nba2k20and/files/MC TIMBERWOLVES 170.CMG`
@@ -33,8 +34,38 @@ Perubahan yang dilakukan:
    tidak ikut crash).
 4. Asset `assets/mc_tw170.cmg` ditambahkan ke APK.
 
-Kalau file save dengan nama itu **sudah ada**, penyalinan dilewati. Jadi
-progress MyCareer yang sudah dimainkan tidak pernah ditimpa.
+### Kenapa ada dua lapis perbaikan
+
+Save template aslinya berasal dari save 76ers. Mengubah byte tim dan field
+tinggi di file `.CMG` ternyata tidak selalu langsung terpakai oleh game, jadi
+APK ini memakai dua lapis:
+
+- **Lapis file** — save yang ditanam sudah berisi team ID 26 dan tinggi
+  170,18 cm.
+- **Lapis memori (AutoFix)** — thread background menunggu sampai
+  `libnba2k20_clean_opt.so` termuat, lalu setiap 500 ms menulis:
+  - tinggi `170.18` ke `lib + 0x2E2B100` (alamat yang sama dengan menu
+    *PlayerWear* di mod menu), hanya kalau nilai sekarang 140–250;
+  - tim `26` ke `lib + 0x2E6DCA0` (alamat yang sama dengan *Team selection*
+    di mod menu), hanya kalau nilai sekarang 0–30.
+
+  Guard angka itu mencegah penulisan ke memori yang belum diinisialisasi.
+  Kalau game menimpa nilainya saat load career, thread langsung menulis ulang,
+  jadi tinggi dan tim tetap benar selama game berjalan.
+
+### Penimpaan save (sekali per versi)
+
+Save hanya ditimpa **sekali per versi APK**, ditandai file
+`mc_tw170_v2.installed` di folder files aplikasi:
+
+- Kalau penanda belum ada: save lama (kalau ada) di-rename jadi
+  `MC TIMBERWOLVES 170.CMG.bak`, lalu save baru disalin dan penanda dibuat.
+- Kalau penanda sudah ada: save tidak disentuh lagi, jadi progress MyCareer
+  aman.
+
+Ini memperbaiki masalah versi pertama: dulu save lama tidak pernah diganti
+kalau file dengan nama yang sama sudah ada, sehingga game bisa membuka save
+lama (76ers, ±201 cm).
 
 ## Build
 
@@ -55,25 +86,28 @@ karena APK yang terpasang di HP memang ditandatangani dengan sertifikat itu
 
 ## Cara pasang
 
-1. Unduh `NBA2K20-TIMBERWOLVES-170.apk` dari release `nba2k20-timberwolves-v1`.
+1. Unduh `NBA2K20-TIMBERWOLVES-170-v2.apk` dari release
+   `nba2k20-timberwolves-v1`.
 2. Pasang seperti biasa (boleh menimpa aplikasi yang sudah ada).
-3. Buka game sekali. Save `MC TIMBERWOLVES 170` langsung ada di daftar save.
+3. Buka game sekali. Save `MC TIMBERWOLVES 170` langsung ada di daftar save,
+   dengan tinggi 170 cm dan tim Timberwolves.
 
 Catatan:
 
 - Kalau mau mulai dari kondisi bersih, uninstall dulu aplikasi lama (data lama
   ikut terhapus), lalu pasang APK ini. OBB 4 GB di folder `Android/obb` tidak
   terhapus oleh uninstall APK, tapi tetap cek sebelum mulai.
-- Save hanya disalin sekali. Menghapus save dari dalam game tidak akan
-  memunculkannya lagi otomatis (kecuali aplikasi di-uninstall total lalu
-  dipasang ulang).
+- Save lama tetap tersimpan sebagai `MC TIMBERWOLVES 170.CMG.bak` di folder
+  files aplikasi (bisa dilihat lewat file manager di mod menu).
 
 ## File
 
 | File | Keterangan |
 |---|---|
 | `assets/mc_tw170.cmg` | save MyCareer yang ditanam (SHA-256 `3f207dc1...4b27e`) |
-| `smali/SaveInstaller.smali` | class penyalin asset → folder save game |
+| `smali/SaveInstaller.smali` | penyalin asset → folder save game + penanda versi |
+| `smali/pers/shengsheng/windowmod/AutoFix.smali` | start thread patch memori |
+| `smali/pers/shengsheng/windowmod/AutoFix$1.smali` | loop patch tinggi + tim |
 | `patch_smali.py` | menambah class di atas + hook `MTDataFilesProvider.onCreate()` |
 | `build.sh` | seluruh proses build dan signing |
 | `keys/` | AOSP testkey (publik) untuk signing |
@@ -83,5 +117,7 @@ Catatan:
 
 - Hanya untuk APK v98 (`versionCode 98`) dengan package
   `com.t2ksports.nba2k20and`. Base APK lain butuh penyesuaian.
+- Patch memori memakai alamat tetap dari mod menu bawaan APK ini. Kalau base
+  APK diganti versi lain, alamatnya harus dicek ulang.
 - Verifikasi akhir harus di HP: cek save muncul, tinggi 170 cm, tim
   Timberwolves, dan roster 2K25.

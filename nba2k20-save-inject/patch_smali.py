@@ -64,13 +64,19 @@ def main():
     print("patched %s" % PROVIDER)
 
     here = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(here, "smali", "SaveInstaller.smali"), "r", encoding="utf-8") as fh:
-        installer = fh.read()
-    dest = os.path.join(root, INSTALLER)
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "w", encoding="utf-8") as fh:
-        fh.write(installer)
-    print("added %s" % INSTALLER)
+    extras = [
+        ("SaveInstaller.smali", INSTALLER),
+        ("pers/shengsheng/windowmod/AutoFix.smali", "pers/shengsheng/windowmod/AutoFix.smali"),
+        ("pers/shengsheng/windowmod/AutoFix$1.smali", "pers/shengsheng/windowmod/AutoFix$1.smali"),
+    ]
+    for src_rel, dest_rel in extras:
+        with open(os.path.join(here, "smali", src_rel), "r", encoding="utf-8") as fh:
+            text = fh.read()
+        dest = os.path.join(root, dest_rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print("added %s" % dest_rel)
 
 
 if __name__ == "__main__":

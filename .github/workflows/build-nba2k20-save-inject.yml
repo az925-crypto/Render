@@ -14,7 +14,7 @@ env:
   BASE_TAG: nba2k20-base-v98
   BASE_ASSET: base-v98.apk
   BASE_SHA256: 135a703df5fae3ea3bb8a4e2f88d4baa855772a73e3c299dfa6552897e33ef5d
-  OUT_ASSET: NBA2K20-TIMBERWOLVES-170.apk
+  OUT_ASSET: NBA2K20-TIMBERWOLVES-170-v2.apk
   OUT_TAG: nba2k20-timberwolves-v1
   CERT_SHA256: a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc
 
@@ -88,7 +88,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NBA2K20-TIMBERWOLVES-170
-          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170.apk
+          name: NBA2K20-TIMBERWOLVES-170-v2
+          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170-v2.apk
           compression-level: 0
           retention-days: 14
