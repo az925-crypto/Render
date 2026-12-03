@@ -64,7 +64,7 @@ def main():
     print("patched %s" % PROVIDER)
 
     here = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(here, "SaveInstaller.smali"), "r", encoding="utf-8") as fh:
+    with open(os.path.join(here, "smali", "SaveInstaller.smali"), "r", encoding="utf-8") as fh:
         installer = fh.read()
     dest = os.path.join(root, INSTALLER)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
