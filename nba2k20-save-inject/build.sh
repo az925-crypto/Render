@@ -7,13 +7,13 @@
 #   1. disassemble classes2.dex
 #   2. add SaveInstaller + hook MTDataFilesProvider.onCreate
 #   3. reassemble classes2.dex
-#   4. byte-patch libnba2k20_clean_opt.so (permanent lowest player/cloth LOD)
-#   5. replace both entries inside the APK, drop the old signature, add the save asset
+#   4. byte-patch libnba2k20_clean_opt.so (player/cloth LOD + v4 height/roster hooks)
+#   5. replace both entries inside the APK, drop the old signature, add save + roster assets
 #   6. zipalign + sign with the AOSP testkey (same cert as the installed APK)
 set -euo pipefail
 
 BASE_APK="${1:-base.apk}"
-OUT_APK="${2:-NBA2K20-TIMBERWOLVES-170.apk}"
+OUT_APK="${2:-NBA2K20-TIMBERWOLVES-170-v4.apk}"
 WORK="work"
 SMALI_TOOLS="https://bitbucket.org/JesusFreke/smali/downloads"
 
@@ -50,7 +50,7 @@ echo "== assembling classes2.dex"
 java -jar "$WORK/smali.jar" a -a 28 -j "$(nproc)" -o "$WORK/dex/classes2.dex" "$WORK/smali"
 ls -l "$WORK/dex/classes2.dex"
 
-echo "== repacking APK (three entries change)"
+echo "== repacking APK (dex, native lib, assets)"
 cp "$BASE_APK" "$WORK/unsigned.apk"
 (cd "$WORK/dex" && zip -q -X ../unsigned.apk classes2.dex)
 
@@ -65,7 +65,8 @@ unzip -v "$WORK/unsigned.apk" lib/arm64-v8a/libnba2k20_clean_opt.so | tail -1
 zip -q -d "$WORK/unsigned.apk" 'META-INF/MANIFEST.MF' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' || true
 
 cp assets/mc_tw170.cmg "$WORK/ziproot/assets/mc_tw170.cmg"
-(cd "$WORK/ziproot" && zip -q -X -0 ../unsigned.apk assets/mc_tw170.cmg)
+cp assets/city.ros "$WORK/ziproot/assets/city.ros"
+(cd "$WORK/ziproot" && zip -q -X -0 ../unsigned.apk assets/mc_tw170.cmg assets/city.ros)
 
 echo "== zipalign"
 zipalign -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
@@ -83,7 +84,7 @@ apksigner sign \
 echo "== verify"
 apksigner verify --print-certs "$OUT_APK"
 zipalign -c -p 4 "$OUT_APK"
-unzip -l "$OUT_APK" | grep -E 'classes2\.dex|assets/mc_tw170\.cmg|META-INF/' || true
+unzip -l "$OUT_APK" | grep -E 'classes2\.dex|assets/mc_tw170\.cmg|assets/city\.ros|META-INF/' || true
 
 ls -l "$OUT_APK"
 sha256sum "$OUT_APK"

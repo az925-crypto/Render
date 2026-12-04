@@ -42,9 +42,11 @@ env:
   BASE_TAG: nba2k20-base-v98
   BASE_ASSET: base-v98.apk
   BASE_SHA256: 135a703df5fae3ea3bb8a4e2f88d4baa855772a73e3c299dfa6552897e33ef5d
-  OUT_ASSET: NBA2K20-TIMBERWOLVES-170-v3.apk
+  OUT_ASSET: NBA2K20-TIMBERWOLVES-170-v4.apk
   OUT_TAG: nba2k20-timberwolves-v1
   CERT_SHA256: a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc
+  SAVE_SHA256: 8a07097cbdd262538542faab7ca8e0a839f61439718dbfae56f4ebda03846e0e
+  ROSTER_SHA256: d34e0a795d5f4840921f2b8bc997bce9df9371ada5b4b95ef539bd72f9af63a9
 
 jobs:
   build:
@@ -99,22 +101,31 @@ jobs:
           aapt dump badging "$OUT_ASSET" > /tmp/badging.txt 2>/dev/null || true
           cat /tmp/badging.txt | head -3
           grep -q "package: name='com.t2ksports.nba2k20and' versionCode='98'" /tmp/badging.txt
-          echo "embedded save sha256 (must be 3f207dc1eabbaa52243facea8d89adc40801dff2fcb3c9fd52837ba226f4b27e):"
-          unzip -p "$OUT_ASSET" assets/mc_tw170.cmg | sha256sum
+          echo "embedded save sha256:"
+          test "$(unzip -p "$OUT_ASSET" assets/mc_tw170.cmg | sha256sum | cut -d' ' -f1)" = "$SAVE_SHA256"
+          echo "embedded city roster sha256:"
+          test "$(unzip -p "$OUT_ASSET" assets/city.ros | sha256sum | cut -d' ' -f1)" = "$ROSTER_SHA256"
           unzip -p "$OUT_ASSET" classes2.dex > /tmp/c2.dex
           dexdump /tmp/c2.dex | grep -q SaveInstaller
+          if dexdump /tmp/c2.dex | grep -q AutoFix; then
+            echo "unexpected AutoFix class in classes2.dex" >&2
+            exit 1
+          fi
           unzip -p "$OUT_ASSET" lib/arm64-v8a/libnba2k20_clean_opt.so > /tmp/lib.so
           python3 - <<'PY'
-          import os, sys
+          import os, struct, sys
+
           lib = open('/tmp/lib.so', 'rb').read()
           lod = int(os.environ['PLAYER_LOD'])
           cloth = os.environ['CLOTH_MODE']
           skip = os.environ['SKIP_HEIGHT_POPUP'].lower() in ('1', 'yes', 'true', 'on')
+
           if lod:
               getter = ((0x52800000 | (lod << 5)).to_bytes(4, 'little')
                         + bytes.fromhex('1f2003d51f2003d5c0035fd6')).hex()
           else:
               getter = '48c200d008213891000540b9c0035fd6'
+
           checks = {
               0xf1bdf8: getter,
               0xde6c18: 'f3030032' if cloth == 'static' else 'f303002a',
@@ -124,7 +135,34 @@ jobs:
               got = lib[off:off + len(want) // 2].hex()
               if got != want:
                   sys.exit(f'bad native patch at 0x{off:x}: {got} != {want}')
-          print(f'native LOD patches verified (lod={lod} cloth={cloth} skip={skip})')
+
+          def bl_target(off):
+              word = struct.unpack_from('<I', lib, off)[0]
+              if word & 0xFC000000 != 0x94000000:
+                  sys.exit(f'not a bl at 0x{off:x}')
+              imm = word & 0x03FFFFFF
+              if imm & 0x02000000:
+                  imm -= 0x04000000
+              return off + imm * 4
+
+          if bl_target(0x10eb358) != 0x1ce6074:
+              sys.exit('USERDATA_MYPLAYER::Deserialize height hook missing')
+          if bl_target(0x10ecd1c) != 0x1ce6090:
+              sys.exit('USERDATA_MYPLAYER::DeserializeWithMeta height hook missing')
+          if lib[0xe61e28:0xe61e30].hex() != 'c38900d063601291':
+              sys.exit('MemoryCard_AutoLoadRoster filename patch missing')
+          hook_a = bytes.fromhex(
+              'fd7bbfa9c658ba97a9c285524965a872891a00b9fd7bc1a8c0035fd6')
+          hook_b = bytes.fromhex(
+              'fd7bbfa9db65ba97a9c285524965a872891a00b9fd7bc1a8c0035fd6')
+          if lib[0x1ce6074:0x1ce6074 + len(hook_a)] != hook_a:
+              sys.exit('height hook A bytes are wrong')
+          if lib[0x1ce6090:0x1ce6090 + len(hook_b)] != hook_b:
+              sys.exit('height hook B bytes are wrong')
+          roster = 'OVERALL2K NBA2K27 CITY COURT NEW CF.ROS'.encode('utf-16le') + b'\0\0'
+          if lib[0x1f9b498:0x1f9b498 + len(roster)] != roster:
+              sys.exit('roster autoload filename is missing')
+          print(f'native patches verified (lod={lod} cloth={cloth} skip={skip}, height=170.18)')
           PY
 
       - name: Upload release
@@ -134,16 +172,19 @@ jobs:
           set -euo pipefail
           gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$OUT_TAG" -R "$GITHUB_REPOSITORY" \
-              --title "NBA2K20 Timberwolves 170 Save" \
-              --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170, tinggi 170,18 cm, Minnesota Timberwolves." \
+              --title "NBA2K20 170.18 cm + City Roster Save" \
+              --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170 V4, tinggi 170,18 cm, roster OVERALL2K NBA2K27 CITY COURT NEW CF." \
               --latest=false
+          gh release edit "$OUT_TAG" -R "$GITHUB_REPOSITORY" \
+            --title "NBA2K20 170.18 cm + City Roster Save" \
+            --notes "APK NBA2K20 (com.t2ksports.nba2k20and v98) dengan save MyCareer built-in: MC TIMBERWOLVES 170 V4, tinggi 170,18 cm, roster OVERALL2K NBA2K27 CITY COURT NEW CF."
           gh release upload "$OUT_TAG" -R "$GITHUB_REPOSITORY" "$OUT_ASSET" --clobber
           gh release view "$OUT_TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[] | .name + " " + (.size|tostring)'
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NBA2K20-TIMBERWOLVES-170-v3
-          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170-v3.apk
+          name: NBA2K20-TIMBERWOLVES-170-v4
+          path: nba2k20-save-inject/NBA2K20-TIMBERWOLVES-170-v4.apk
           compression-level: 0
           retention-days: 14

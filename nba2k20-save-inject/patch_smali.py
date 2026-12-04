@@ -66,8 +66,6 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     extras = [
         ("SaveInstaller.smali", INSTALLER),
-        ("pers/shengsheng/windowmod/AutoFix.smali", "pers/shengsheng/windowmod/AutoFix.smali"),
-        ("pers/shengsheng/windowmod/AutoFix$1.smali", "pers/shengsheng/windowmod/AutoFix$1.smali"),
     ]
     for src_rel, dest_rel in extras:
         with open(os.path.join(here, "smali", src_rel), "r", encoding="utf-8") as fh:

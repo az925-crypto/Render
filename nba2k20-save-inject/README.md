@@ -1,19 +1,20 @@
-# NBA2K20 Save Inject (Timberwolves 170)
+# NBA2K20 Save Inject (170.18 cm + City Roster)
 
 Folder ini membuat ulang APK NBA2K20 (`com.t2ksports.nba2k20and`) dengan satu
 save MyCareer yang sudah tertanam di dalamnya. Setelah APK dipasang dan game
 dibuka, save otomatis muncul di daftar save — tanpa import lewat Game Save
-Manager.
+Manager dan tanpa root.
 
-Isi save: **MC TIMBERWOLVES 170**
+Isi save: **MC TIMBERWOLVES 170 V4**
 
 - Tinggi 170,18 cm (tepat 67 inci / 5'7")
-- Berat 133 lb (bawaan template, ±60 kg)
-- Tim Minnesota Timberwolves (team ID 26)
-- Roster NBA2K25 FINAL ROSTER sudah ikut di dalam file `.CMG`
+- Roster `OVERALL2K NBA2K27 CITY COURT NEW CF` aktif di MyCareer
+- Tim mengikuti save yang ada; tidak ada pemaksaan tim lewat patch memori
+- Kualitas model pemain/kaos bisa dipaksa paling rendah (opsional, lihat
+  *Patch kualitas pemain/kaos*)
 
-Mulai **v3**, kualitas model pemain dan kaos dipaksa ke level paling rendah
-secara permanen, termasuk di MyCareer (lihat *Patch kualitas pemain/kaos*).
+Penanda versi **V4** ada di nama save, nama APK, penanda instalasi, dan
+dokumentasi ini.
 
 README utama di root repo tidak diubah. Folder ini berdiri sendiri dan hanya
 menambah file baru.
@@ -21,68 +22,90 @@ menambah file baru.
 ## Cara kerja
 
 Tidak ada perubahan di `classes.dex` (dex besar). Yang dipakai adalah
-`classes2.dex` yang sudah ada di APK dan berisi `bin.mt.file.content.MTDataFilesProvider`.
-Provider itu terdaftar di `AndroidManifest.xml` sebagai `DocumentsProvider`,
-jadi `onCreate()`-nya selalu dijalankan Android setiap proses aplikasi start,
-sebelum `Application.onCreate()`.
+`classes2.dex` yang sudah ada di APK dan berisi
+`bin.mt.file.content.MTDataFilesProvider`. Provider itu terdaftar di
+`AndroidManifest.xml` sebagai `DocumentsProvider`, jadi `onCreate()`-nya
+selalu dijalankan Android setiap proses aplikasi start, sebelum
+`Application.onCreate()`.
 
 Perubahan yang dilakukan:
 
-1. Tambah class `pers.shengsheng.windowmod.SaveInstaller` dan
-   `pers.shengsheng.windowmod.AutoFix` ke `classes2.dex`.
+1. Tambah class `pers.shengsheng.windowmod.SaveInstaller` ke `classes2.dex`.
 2. Panggil `SaveInstaller.install(context)` dari `MTDataFilesProvider.onCreate()`.
-3. `SaveInstaller` menyalin asset `mc_tw170.cmg` ke
-   `/data/data/com.t2ksports.nba2k20and/files/MC TIMBERWOLVES 170.CMG`
-   (tulis ke file `.tmp` dulu, lalu rename, semua error ditelan supaya game
-   tidak ikut crash).
-4. Asset `assets/mc_tw170.cmg` ditambahkan ke APK.
-5. Patch native `lib/arm64-v8a/libnba2k20_clean_opt.so` untuk memaksa LOD
-   pemain/kaos paling rendah (lihat bagian di bawah).
+3. `SaveInstaller` menyalin dua asset ke folder files aplikasi:
+   - `assets/mc_tw170.cmg` → `MC TIMBERWOLVES 170 V4.CMG`
+   - `assets/city.ros` → `OVERALL2K NBA2K27 CITY COURT NEW CF.ROS`
+4. Tambah kedua asset itu ke APK.
+5. Patch native `lib/arm64-v8a/libnba2k20_clean_opt.so` untuk tinggi 170,18 cm,
+   autoload roster, dan (opsional) LOD pemain/kaos.
 
-### Kenapa ada dua lapis perbaikan
-
-Save template aslinya berasal dari save 76ers. Mengubah byte tim dan field
-tinggi di file `.CMG` ternyata tidak selalu langsung terpakai oleh game, jadi
-APK ini memakai dua lapis:
-
-- **Lapis file** — save yang ditanam sudah berisi team ID 26 dan tinggi
-  170,18 cm.
-- **Lapis memori (AutoFix)** — thread background menunggu sampai
-  `libnba2k20_clean_opt.so` termuat, lalu setiap 500 ms menulis:
-  - tinggi `170.18` ke `lib + 0x2E2B100` (alamat yang sama dengan menu
-    *PlayerWear* di mod menu), hanya kalau nilai sekarang 140–250;
-  - tim `26` ke `lib + 0x2E6DCA0` (alamat yang sama dengan *Team selection*
-    di mod menu), hanya kalau nilai sekarang 0–30.
-
-  Guard angka itu mencegah penulisan ke memori yang belum diinisialisasi.
-  Kalau game menimpa nilainya saat load career, thread langsung menulis ulang,
-  jadi tinggi dan tim tetap benar selama game berjalan.
+Semua penulisan file memakai file `.tmp` lalu `rename`, dan error ditelan
+supaya game tidak ikut crash kalau storage bermasalah.
 
 ### Penimpaan save (sekali per versi)
 
 Save hanya ditimpa **sekali per versi APK**, ditandai file
-`mc_tw170_v2.installed` di folder files aplikasi:
+`mc_tw170_v4.installed` di folder files aplikasi. Roster memakai penanda
+terpisah, `roster_city_v4.installed`.
 
-- Kalau penanda belum ada: save lama (kalau ada) di-rename jadi
-  `MC TIMBERWOLVES 170.CMG.bak`, lalu save baru disalin dan penanda dibuat.
-- Kalau penanda sudah ada: save tidak disentuh lagi, jadi progress MyCareer
+- Kalau penanda belum ada: file tujuan ditimpa dengan save/roster baru, lalu
+  penanda dibuat.
+- Kalau penanda sudah ada: file tidak disentuh lagi, jadi progress MyCareer
   aman.
+- Save versi lama (`MC TIMBERWOLVES 170.CMG` dari v2/v3) tidak dihapus dan
+  tidak ditimpa, karena nama file V4 berbeda. Save lama tetap bisa dibuka.
 
-Ini memperbaiki masalah versi pertama: dulu save lama tidak pernah diganti
-kalau file dengan nama yang sama sudah ada, sehingga game bisa membuka save
-lama (76ers, ±201 cm).
+Kalau ingin memulai ulang dari save V4 yang bersih, hapus
+`MC TIMBERWOLVES 170 V4.CMG` dan `mc_tw170_v4.installed` lewat file manager
+di mod menu, lalu buka ulang game.
 
-### Patch kualitas pemain/kaos (v3)
+### Tinggi 170,18 cm (native hook v4)
 
-Kualitas model pemain dan kaos secara default dipaksa ke level paling rendah
-dan tidak bisa dinaikkan lagi lewat menu Video Settings maupun mod menu,
-termasuk saat bermain MyCareer. Nilainya bisa diubah lewat *Pengaturan custom*
-di bawah. Tiga patch kecil ditulis langsung ke `.text`
+Tinggi tidak ditulis ke alamat memori tebakan. Dua jalur deserialisasi
+`USERDATA_MYPLAYER` di `libnba2k20_clean_opt.so` diubah supaya, setelah data
+pemain selesai dibaca, nilai tinggi di `PLAYERDATA + 0x18` selalu ditulis
+`170.18`:
+
+1. `USERDATA_MYPLAYER::Deserialize` (`0x10eb358`) — jalur save biasa.
+2. `USERDATA_MYPLAYER::DeserializeWithMeta` (`0x10ecd1c`) — jalur save
+   dengan metadata.
+
+Kedua call site asli diarahkan ke stub kecil di celah kode kosong
+(`0x1ce6074` dan `0x1ce6090`). Stub memanggil fungsi deserializer asli,
+menulis float `170.18`, lalu kembali. Karena hook berjalan setiap kali save
+dimuat, tinggi tidak bergantung pada satu offset file `.CMG` saja.
+
+Save yang ditanam juga sudah membawa tinggi 170,18 cm di record MyPlayer
+(record 24) pada roster yang tertanam, sebagai lapis kedua.
+
+### Roster `OVERALL2K NBA2K27 CITY COURT NEW CF`
+
+Roster ada di dua tempat:
+
+1. **Di dalam save** — region roster pada `.CMG` diganti dengan roster
+   `OVERALL2K NBA2K27 CITY COURT NEW CF` (record MyPlayer dipertahankan).
+   Ini yang dipakai MyCareer.
+2. **File roster terpisah** — asset `city.ros` disalin ke folder files dengan
+   nama `OVERALL2K NBA2K27 CITY COURT NEW CF.ROS`. Untuk mode normal,
+   `MemoryCard_AutoLoadRoster` (`0xe61e28`) diubah supaya tidak lagi membaca
+   nama file dari info autosave, tetapi langsung memakai nama roster tersebut
+   dari string di celah `.rodata` (`0x1f9b498`).
+
+Dengan begitu roster yang sama dipakai di MyCareer, dan di mode normal
+autoload diarahkan ke roster tersebut. Tim pemain tidak dipaksa; byte tim di
+save dibiarkan seperti kondisi saat save dibangun.
+
+### Patch kualitas pemain/kaos (opsional)
+
+Kualitas model pemain dan kaos bisa dipaksa ke level paling rendah dan tidak
+bisa dinaikkan lagi lewat menu Video Settings maupun mod menu, termasuk saat
+bermain MyCareer. Nilainya bisa diubah lewat *Pengaturan custom* di bawah.
+Tiga patch kecil ditulis langsung ke `.text`
 `libnba2k20_clean_opt.so` (offset file = alamat virtual, jadi tidak ada layout
 yang bergeser dan offset mod menu tetap valid):
 
-1. `VideoSettings_GetPlayerLod` (`0xf1bdf8`) selalu mengembalikan `1`
-   (Player LOD terendah).
+1. `VideoSettings_GetPlayerLod` (`0xf1bdf8`) selalu mengembalikan nilai yang
+   dipilih (default `1`, Player LOD terendah).
 2. `GlobalData_SetPlayerLod` (`0xde6c18`) selalu menyimpan `1`, jadi jalur
    aset `_static_hi.iff` (tanpa cloth simulation) yang dipakai, bukan jalur
    cloth-sim. Ini yang membuat kaos tidak lagi memakai simulasi kain.
@@ -92,7 +115,7 @@ yang bergeser dan offset mod menu tetap valid):
 Patch hanya mengubah byte instruksi di dalam fungsi yang sudah ada; ukuran
 file dan semua offset lain tidak berubah.
 
-### Pengaturan custom (v3)
+### Pengaturan custom
 
 Nilai patch bisa diatur tanpa mengubah kode, lewat workflow:
 
@@ -104,7 +127,7 @@ Nilai patch bisa diatur tanpa mengubah kode, lewat workflow:
      rendah), `default` = ikuti setting video game.
    - **Skip popup** — `yes`/`no`; popup edit tinggi hanya muncul saat
      PlayerLod = 1.
-3. Jalankan. Asset `NBA2K20-TIMBERWOLVES-170-v3.apk` di release diperbarui
+3. Jalankan. Asset `NBA2K20-TIMBERWOLVES-170-v4.apk` di release diperbarui
    dengan pengaturan itu.
 
 Default kalau tidak memilih: Player LOD `1`, cloth `static`, popup `yes`.
@@ -119,8 +142,14 @@ Build hanya lewat GitHub Action, sesuai aturan repo.
 2. Workflow **Build NBA2K20 Save Inject** menjalankan `build.sh`:
    baksmali `classes2.dex` → patch smali → smali assemble → patch native
    `libnba2k20_clean_opt.so` → ganti entry di APK → hapus signature lama →
-   tambah asset save → `zipalign` → `apksigner`.
-3. APK hasil build diunggah ke release `nba2k20-timberwolves-v1`.
+   tambah asset save + roster → `zipalign` → `apksigner`.
+3. Workflow memverifikasi:
+   - signature memakai sertifikat AOSP testkey yang sama dengan APK lama;
+   - package/versionCode tetap `com.t2ksports.nba2k20and` v98;
+   - SHA-256 asset save dan roster sesuai;
+   - class `SaveInstaller` ada dan `AutoFix` tidak ada;
+   - byte patch native (LOD, tinggi, nama roster) ada di `.so`.
+4. APK hasil build diunggah ke release `nba2k20-timberwolves-v1`.
 
 Signing memakai AOSP public testkey (`keys/testkey.pk8` + `keys/testkey.x509.pem`),
 karena APK yang terpasang di HP memang ditandatangani dengan sertifikat itu
@@ -129,30 +158,30 @@ karena APK yang terpasang di HP memang ditandatangani dengan sertifikat itu
 
 ## Cara pasang
 
-1. Unduh `NBA2K20-TIMBERWOLVES-170-v3.apk` dari release
+1. Unduh `NBA2K20-TIMBERWOLVES-170-v4.apk` dari release
    `nba2k20-timberwolves-v1`.
 2. Pasang seperti biasa (boleh menimpa aplikasi yang sudah ada).
-3. Buka game sekali. Save `MC TIMBERWOLVES 170` langsung ada di daftar save,
-   dengan tinggi 170 cm dan tim Timberwolves.
+3. Buka game sekali. Save `MC TIMBERWOLVES 170 V4` langsung ada di daftar save.
+4. Cek tinggi di MyCareer (harus 170,18 cm / 5'7") dan roster
+   `OVERALL2K NBA2K27 CITY COURT NEW CF` di MyCareer maupun mode normal.
 
 Catatan:
 
 - Kalau mau mulai dari kondisi bersih, uninstall dulu aplikasi lama (data lama
   ikut terhapus), lalu pasang APK ini. OBB 4 GB di folder `Android/obb` tidak
   terhapus oleh uninstall APK, tapi tetap cek sebelum mulai.
-- Save lama tetap tersimpan sebagai `MC TIMBERWOLVES 170.CMG.bak` di folder
-  files aplikasi (bisa dilihat lewat file manager di mod menu).
+- Save lama tetap tersimpan dengan nama lamanya di folder files aplikasi
+  (bisa dilihat lewat file manager di mod menu).
 
 ## File
 
 | File | Keterangan |
 |---|---|
-| `assets/mc_tw170.cmg` | save MyCareer yang ditanam (SHA-256 `3f207dc1...4b27e`) |
-| `smali/SaveInstaller.smali` | penyalin asset → folder save game + penanda versi |
-| `smali/pers/shengsheng/windowmod/AutoFix.smali` | start thread patch memori |
-| `smali/pers/shengsheng/windowmod/AutoFix$1.smali` | loop patch tinggi + tim |
-| `patch_smali.py` | menambah class di atas + hook `MTDataFilesProvider.onCreate()` |
-| `patch_native.py` | patch LOD pemain/kaos di `libnba2k20_clean_opt.so` |
+| `assets/mc_tw170.cmg` | save MyCareer V4 yang ditanam (SHA-256 `8a07097...46e0e`) |
+| `assets/city.ros` | roster `OVERALL2K NBA2K27 CITY COURT NEW CF` (SHA-256 `d34e0a7...63a9`) |
+| `smali/SaveInstaller.smali` | penyalin asset save + roster ke folder game, plus penanda versi |
+| `patch_smali.py` | menambah `SaveInstaller` + hook `MTDataFilesProvider.onCreate()` |
+| `patch_native.py` | patch LOD, hook tinggi, dan autoload roster di `libnba2k20_clean_opt.so` |
 | `build.sh` | seluruh proses build dan signing |
 | `keys/` | AOSP testkey (publik) untuk signing |
 | `../.github/workflows/build-nba2k20-save-inject.yml` | workflow GitHub Action |
@@ -161,10 +190,15 @@ Catatan:
 
 - Hanya untuk APK v98 (`versionCode 98`) dengan package
   `com.t2ksports.nba2k20and`. Base APK lain butuh penyesuaian.
-- Patch memori memakai alamat tetap dari mod menu bawaan APK ini. Kalau base
-  APK diganti versi lain, alamatnya harus dicek ulang.
-- Patch grafis v3 hanya mengubah LOD pemain/kaos. Kalau tinggi MC di layar
-  masih terbaca lain, itu masalah terpisah dari patch grafis; file save tetap
-  berisi 170,18 cm.
-- Verifikasi akhir harus di HP: cek save muncul, kualitas kaos turun dan tetap
-  rendah di MyCareer, tim Timberwolves, dan roster 2K25.
+- Hook tinggi hanya mengubah objek `USERDATA_MYPLAYER` saat save dimuat. Kalau
+  game punya jalur load lain yang tidak melewati dua fungsi itu, jalur
+  tersebut belum tercakup.
+- `MemoryCard_AutoLoadRoster` dipanggil dari `GameMode_ResetRoster`; apakah
+  fungsi itu selalu jalan sebelum pemilihan roster mode normal perlu
+  diverifikasi di HP.
+- Patch grafis hanya mengubah LOD pemain/kaos. Kalau tinggi MC di layar masih
+  terbaca lain, itu masalah jalur data tinggi, bukan patch grafis.
+- Tim tidak dipaksa oleh patch apa pun. Tim yang muncul adalah tim yang
+  tersimpan di save.
+- Verifikasi akhir harus di HP: cek save muncul, tinggi 170,18 cm, roster
+  city aktif di MyCareer dan mode normal, dan kualitas kaos tetap rendah.
