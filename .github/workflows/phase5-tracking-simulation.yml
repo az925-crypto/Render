@@ -1,0 +1,65 @@
+name: Phase 5 Tracking Simulation
+
+on:
+  push:
+    paths:
+      - 'phase5-tracking-simulation/**'
+      - '.github/workflows/phase5-tracking-simulation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: Unit tests, fixtures, evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: phase5-tracking-simulation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Pillow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run tracker unit tests
+        run: python -m unittest test_tracker.py | tee test.log
+
+      - name: Generate synthetic tracks
+        run: python generate_tracks.py --seed 20261207 --out fixtures/v1 | tee generation.log
+
+      - name: Prepare output directory
+        run: mkdir -p out
+
+      - name: Evaluate tracker simulation
+        run: python evaluate_tracks.py --tracks fixtures/v1/tracks.json --out out | tee out/run.log
+
+      - name: Verify outputs
+        run: |
+          test -s out/results.json
+          test "$(find out/visualizations -name 'trajectory.png' | wc -l)" -eq 6
+          test "$(find out/visualizations -name 'frame_*.png' | wc -l)" -eq 12
+
+      - name: Upload Phase 5 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase5-tracking-artifacts
+          path: |
+            phase5-tracking-simulation/fixtures/v1/**
+            phase5-tracking-simulation/test.log
+            phase5-tracking-simulation/generation.log
+            phase5-tracking-simulation/out/results.json
+            phase5-tracking-simulation/out/run.log
+            phase5-tracking-simulation/out/visualizations/**
+          if-no-files-found: error
+          retention-days: 30
