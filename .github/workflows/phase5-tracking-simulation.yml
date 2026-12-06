@@ -33,7 +33,7 @@ jobs:
           python -m pip install -r requirements.txt
 
       - name: Run tracker unit tests
-        run: python -m unittest test_tracker.py | tee test.log
+        run: python -m unittest test_tracker.py 2>&1 | tee test.log
 
       - name: Generate synthetic tracks
         run: python generate_tracks.py --seed 20261207 --out fixtures/v1 | tee generation.log
