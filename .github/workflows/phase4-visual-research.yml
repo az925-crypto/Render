@@ -35,6 +35,9 @@ jobs:
       - name: Generate synthetic fixtures
         run: python generate_fixtures.py --seed 20261206 --out fixtures/v1 | tee generation.log
 
+      - name: Prepare output directory
+        run: mkdir -p out
+
       - name: Evaluate at 320
         run: python evaluate_detector.py --resolution 320 --out out --visualize | tee out/run_320.log
 
