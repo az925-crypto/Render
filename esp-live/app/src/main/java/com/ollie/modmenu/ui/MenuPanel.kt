@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -230,7 +231,14 @@ class MenuPanel(context: Context) : ScrollView(context) {
     }
 
     fun setPanelSize(width: Int, height: Int) {
-        layoutParams = ViewGroup.LayoutParams(width, height)
+        // Hosted by a FrameLayout (OverlayRoot). Swapping in a plain
+        // ViewGroup.LayoutParams makes FrameLayout throw ClassCastException on
+        // the next measure pass, which killed the app the moment the panel was
+        // opened. Resize the existing params in place instead.
+        val params = layoutParams ?: FrameLayout.LayoutParams(width, height)
+        params.width = width
+        params.height = height
+        layoutParams = params
     }
 
     fun apply(snapshot: ConfigSnapshot, stats: RuntimeStats, mode: String, permission: String) {

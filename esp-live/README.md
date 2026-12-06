@@ -79,6 +79,18 @@ GitHub Actions workflow `build-esp-live.yml` in `az925-crypto/Render`:
 - `gradle :app:assembleDebug`
 - artifact: `esp-live-debug-apk`
 
+## Troubleshooting
+
+- **Black capture / no boxes at all**: a few games set `FLAG_SECURE`, which makes
+  the system screen capture return black frames. Confirm with the built-in screen
+  recorder; if that is also black, no screen-capture ESP can see the game.
+- **FPS is fine but targets are missed**: raise **Model input** to 1024, enable
+  **Precision scan**, and lower **Confidence**.
+- **Service stops when the app is swiped away**: disable battery optimization for
+  ESP Live and allow background activity in the OEM settings.
+- **Menu button only, no panel**: fixed in 1.0.1 — the panel now opens on launch.
+  If it still happens, tap the round button once.
+
 ## Limits
 
 - Only `arm64-v8a` is packaged.

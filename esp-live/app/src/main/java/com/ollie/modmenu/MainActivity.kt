@@ -66,6 +66,14 @@ class MainActivity : Activity() {
         applyMode(config.current().overlayMode)
         applySnapshot()
 
+        if (config.current().overlayMode == ConfigSnapshot.MODE_IN_APP) {
+            // The in-app host has no content of its own. Open the menu so launch
+            // shows the controls instead of an empty surface with one button.
+            root.post {
+                if (!root.isPanelOpen) root.expandPanel()
+            }
+        }
+
         when (loadResult) {
             LoadResult.REPAIRED -> root.showBanner("Invalid stored value — defaults restored")
             LoadResult.RESET_BY_VERSION, LoadResult.FAILED -> root.showBanner("Configuration reset to defaults")
