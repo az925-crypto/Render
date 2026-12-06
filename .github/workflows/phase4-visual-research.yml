@@ -1,0 +1,64 @@
+name: Phase 4 Visual Research
+
+on:
+  push:
+    paths:
+      - 'phase4-visual-research/**'
+      - '.github/workflows/phase4-visual-research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Generate fixtures and evaluate 320 / 416
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: phase4-visual-research
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Pillow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Generate synthetic fixtures
+        run: python generate_fixtures.py --seed 20261206 --out fixtures/v1 | tee generation.log
+
+      - name: Evaluate at 320
+        run: python evaluate_detector.py --resolution 320 --out out --visualize | tee out/run_320.log
+
+      - name: Evaluate at 416
+        run: python evaluate_detector.py --resolution 416 --out out --visualize | tee out/run_416.log
+
+      - name: Verify result files
+        run: |
+          test -s out/results_320.json
+          test -s out/results_416.json
+          test "$(find out/visualizations/320 -name '*.png' | wc -l)" -eq 12
+          test "$(find out/visualizations/416 -name '*.png' | wc -l)" -eq 12
+
+      - name: Upload all Phase 4 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-visual-research-artifacts
+          path: |
+            phase4-visual-research/fixtures/v1/**
+            phase4-visual-research/generation.log
+            phase4-visual-research/out/results_320.json
+            phase4-visual-research/out/results_416.json
+            phase4-visual-research/out/run_320.log
+            phase4-visual-research/out/run_416.log
+            phase4-visual-research/out/visualizations/**
+          if-no-files-found: error
+          retention-days: 30
