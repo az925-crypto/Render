@@ -22,6 +22,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ESP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ESP_KEYSTORE_BASE64 secret is missing"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/esp-live.jks"
+          test -s "$RUNNER_TEMP/esp-live.jks"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -47,7 +58,24 @@ jobs:
         run: gradle test --no-daemon --stacktrace
 
       - name: Build debug APK
+        env:
+          ESP_STORE_FILE: ${{ runner.temp }}/esp-live.jks
+          ESP_STORE_PASSWORD: ${{ secrets.ESP_STORE_PASSWORD }}
+          ESP_KEY_ALIAS: ${{ secrets.ESP_KEY_ALIAS }}
+          ESP_KEY_PASSWORD: ${{ secrets.ESP_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify signing certificate
+        run: |
+          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          CERT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk \
+            | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')
+          echo "APK cert SHA-256: $CERT"
+          if [ "$CERT" != "36F03E84DC58FAF727E0E55D7D64439C54CD5C1F18FE9B86C30F9A480EAFA005" ]; then
+            echo "::error::APK signing certificate changed; updates would be rejected"
+            exit 1
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
