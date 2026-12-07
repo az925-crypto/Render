@@ -72,7 +72,7 @@ jobs:
           CERT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk \
             | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')
           echo "APK cert SHA-256: $CERT"
-          if [ "$CERT" != "36F03E84DC58FAF727E0E55D7D64439C54CD5C1F18FE9B86C30F9A480EAFA005" ]; then
+          if [ "$CERT" != "36f03e84dc58faf727e0e55d7d64439c54cd5c1f18fe9b86c30f9a480eafa005" ]; then
             echo "::error::APK signing certificate changed; updates would be rejected"
             exit 1
           fi

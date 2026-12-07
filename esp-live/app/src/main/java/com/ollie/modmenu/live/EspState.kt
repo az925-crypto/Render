@@ -11,7 +11,7 @@ object EspState {
     @Volatile var lastError: String? = null
 
     fun describe(): String {
-        if (!running) return "esp idle"
+        if (!running) return lastError?.let { "esp idle · $it" } ?: "esp idle"
         val line = String.format(
             Locale.US,
             "esp %.1f fps · %d targets · %d ms",

@@ -80,6 +80,7 @@ class EspService : Service() {
     private var overlayAdded = false
 
     private val tracker = BoxTracker()
+    private val frameLock = Any()
     private var captureWidth = 0
     private var captureHeight = 0
 
@@ -249,6 +250,14 @@ class EspService : Service() {
 
     /** Runs on the worker thread, once per captured frame. */
     private fun onFrame(frame: Bitmap) {
+        // Serialised against stopSource(): teardown must not recycle the frame
+        // or the tile bitmap while an inference pass is still reading them.
+        synchronized(frameLock) {
+            if (!frame.isRecycled) processFrame(frame)
+        }
+    }
+
+    private fun processFrame(frame: Bitmap) {
         val active = detector ?: return
         val current = snapshot
         val startNs = System.nanoTime()
@@ -322,12 +331,14 @@ class EspService : Service() {
     }
 
     private fun stopSource() {
-        screenSource?.close()
-        screenSource = null
-        tracker.reset()
-        tileBitmap?.let { if (!it.isRecycled) it.recycle() }
-        tileBitmap = null
-        tileCanvas = null
+        synchronized(frameLock) {
+            screenSource?.close()
+            screenSource = null
+            tracker.reset()
+            tileBitmap?.let { if (!it.isRecycled) it.recycle() }
+            tileBitmap = null
+            tileCanvas = null
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
