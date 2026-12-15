@@ -1,0 +1,177 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/world/firing_range_target.tscn" id="2_target"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tactical_hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/gunsmith_overlay.tscn" id="4_gunsmith"]
+[ext_resource type="Script" path="res://scripts/world/loot_showcase.gd" id="5_loot"]
+[ext_resource type="Script" path="res://scripts/world/container_showcase.gd" id="6_containers"]
+[ext_resource type="PackedScene" path="res://scenes/inventory/inventory_overlay.tscn" id="7_inv"]
+[ext_resource type="Script" path="res://scripts/world/npc_test_zone.gd" id="8_npc_zone"]
+[ext_resource type="Script" path="res://scripts/world/extraction_zone.gd" id="9_extract"]
+[ext_resource type="PackedScene" path="res://scenes/ui/raid_summary_overlay.tscn" id="10_summary"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
+sky_top_color = Color(0.46, 0.50, 0.53, 1)
+sky_horizon_color = Color(0.62, 0.65, 0.66, 1)
+ground_bottom_color = Color(0.18, 0.20, 0.21, 1)
+ground_horizon_color = Color(0.48, 0.50, 0.51, 1)
+
+[sub_resource type="Sky" id="Sky_overcast"]
+sky_material = SubResource("ProceduralSkyMaterial_overcast")
+
+[sub_resource type="Environment" id="Environment_overcast"]
+background_mode = 2
+sky = SubResource("Sky_overcast")
+ambient_light_source = 3
+ambient_light_color = Color(0.66, 0.69, 0.71, 1)
+ambient_light_energy = 0.85
+fog_enabled = true
+fog_light_color = Color(0.55, 0.58, 0.59, 1)
+fog_density = 0.008
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.271, 0.294, 0.302, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(36, 0.5, 80)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(36, 0.5, 80)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.145, 0.165, 0.176, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_backwall"]
+size = Vector3(36, 8, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_backwall"]
+size = Vector3(36, 8, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sidewall"]
+size = Vector3(1, 6, 80)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sidewall"]
+size = Vector3(1, 6, 80)
+
+[node name="TestFiringRange" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_overcast")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 14, 0)
+light_color = Color(0.93, 0.94, 0.95, 1)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="RangeGeometry" type="Node3D" parent="."]
+
+[node name="Floor" type="StaticBody3D" parent="RangeGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, -24)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RangeGeometry/Floor"]
+mesh = SubResource("BoxMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RangeGeometry/Floor"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="BackWall" type="StaticBody3D" parent="RangeGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -63.5)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RangeGeometry/BackWall"]
+mesh = SubResource("BoxMesh_backwall")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RangeGeometry/BackWall"]
+shape = SubResource("BoxShape3D_backwall")
+
+[node name="RearWall" type="StaticBody3D" parent="RangeGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 15.5)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RangeGeometry/RearWall"]
+mesh = SubResource("BoxMesh_backwall")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RangeGeometry/RearWall"]
+shape = SubResource("BoxShape3D_backwall")
+
+[node name="LeftWall" type="StaticBody3D" parent="RangeGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.5, 3, -24)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RangeGeometry/LeftWall"]
+mesh = SubResource("BoxMesh_sidewall")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RangeGeometry/LeftWall"]
+shape = SubResource("BoxShape3D_sidewall")
+
+[node name="RightWall" type="StaticBody3D" parent="RangeGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 3, -24)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="RangeGeometry/RightWall"]
+mesh = SubResource("BoxMesh_sidewall")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RangeGeometry/RightWall"]
+shape = SubResource("BoxShape3D_sidewall")
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Target_15m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, -15)
+range_meters = 15.0
+
+[node name="Target_30m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -30)
+range_meters = 30.0
+
+[node name="Target_50m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, -50)
+range_meters = 50.0
+
+[node name="LootShowcase" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.8, 0, 1.0)
+script = ExtResource("5_loot")
+
+[node name="ContainerShowcase" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0, 2.0)
+script = ExtResource("6_containers")
+
+[node name="NPCTestZone" type="Node3D" parent="."]
+script = ExtResource("8_npc_zone")
+
+[node name="ExtractionZone" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0, -40)
+script = ExtResource("9_extract")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 4)
+
+[node name="TacticalHUD" parent="." instance=ExtResource("3_hud")]
+player_path = NodePath("../Player")
+gunsmith_path = NodePath("../GunsmithLayer/GunsmithOverlay")
+inventory_path = NodePath("../InventoryLayer/InventoryOverlay")
+npc_zone_path = NodePath("../NPCTestZone")
+raid_summary_path = NodePath("../SummaryLayer/RaidSummaryOverlay")
+
+[node name="GunsmithLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="GunsmithOverlay" parent="GunsmithLayer" instance=ExtResource("4_gunsmith")]
+visible = false
+
+[node name="InventoryLayer" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="InventoryOverlay" parent="InventoryLayer" instance=ExtResource("7_inv")]
+visible = false
+
+[node name="SummaryLayer" type="CanvasLayer" parent="."]
+layer = 15
+
+[node name="RaidSummaryOverlay" parent="SummaryLayer" instance=ExtResource("10_summary")]
+visible = false

@@ -1,0 +1,504 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/tactical_hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://scripts/ui/virtual_joystick.gd" id="2_joy"]
+[ext_resource type="Script" path="res://scripts/ui/scope_overlay.gd" id="3_scope"]
+[ext_resource type="Script" path="res://scripts/ui/touch_action_button.gd" id="4_tbtn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_panel"]
+bg_color = Color(0.145, 0.165, 0.176, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.412, 0.443, 0.435, 0.7)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_top_btn"]
+bg_color = Color(0.09, 0.11, 0.12, 0.68)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.412, 0.443, 0.435, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_top_btn_pressed"]
+bg_color = Color(0.18, 0.17, 0.14, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.784, 0.608, 0.329, 0.95)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="TacticalHUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="ScopeOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_scope")
+
+[node name="JoystickTouchArea" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+anchor_top = 0.45
+anchor_right = 0.30
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_joy")
+
+[node name="BtnSprint" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+anchor_top = 0.45
+anchor_bottom = 0.45
+offset_left = 24.0
+offset_top = -56.0
+offset_right = 114.0
+offset_bottom = -12.0
+script = ExtResource("4_tbtn")
+label_text = "SPRINT"
+icon_type = "sprint"
+is_circle = false
+corner_radius = 16.0
+is_toggle_visual = true
+font_size = 14
+
+[node name="Crosshair" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -12.0
+offset_right = 12.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Dot" type="ColorRect" parent="Crosshair"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.9, 0.9, 0.85, 0.85)
+
+[node name="HitMarker" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -14.0
+offset_top = -16.0
+offset_right = 14.0
+offset_bottom = 16.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.35, 0.28, 1)
+theme_override_font_sizes/font_size = 24
+text = "X"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HitInfoLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -110.0
+offset_top = 24.0
+offset_right = 110.0
+offset_bottom = 50.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.78, 0.36, 1)
+theme_override_font_sizes/font_size = 15
+text = "HIT -38 HP | 15.0m"
+horizontal_alignment = 1
+
+[node name="FumbleLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -130.0
+offset_top = 54.0
+offset_right = 130.0
+offset_bottom = 80.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.42, 0.32, 1)
+theme_override_font_sizes/font_size = 16
+text = "Mag slipped..."
+horizontal_alignment = 1
+
+[node name="InteractToastLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -190.0
+offset_top = 74.0
+offset_right = 190.0
+offset_bottom = 102.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.62, 0.90, 0.65, 1)
+theme_override_font_sizes/font_size = 15
+text = "+1 Item"
+horizontal_alignment = 1
+
+[node name="BtnInteract" type="Button" parent="."]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -132.0
+offset_right = 150.0
+offset_bottom = -84.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+text = "[INTERACT] Ambil Item"
+
+[node name="WeaponInfoPanel" type="PanelContainer" parent="."]
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 270.0
+offset_bottom = 86.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_panel")
+
+[node name="Margin" type="MarginContainer" parent="WeaponInfoPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="WeaponInfoPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="WeaponLabel" type="Label" parent="WeaponInfoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.60, 0.51, 1)
+theme_override_font_sizes/font_size = 15
+text = "SBR-74M [AUTO]"
+
+[node name="AmmoLabel" type="Label" parent="WeaponInfoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.92, 0.88, 1)
+theme_override_font_sizes/font_size = 22
+text = "30 / 30"
+
+[node name="StressPanel" type="PanelContainer" parent="."]
+offset_left = 18.0
+offset_top = 94.0
+offset_right = 200.0
+offset_bottom = 132.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_panel")
+
+[node name="Margin" type="MarginContainer" parent="StressPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+
+[node name="VBox" type="VBoxContainer" parent="StressPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="StressLabel" type="Label" parent="StressPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.78, 0.58, 1)
+theme_override_font_sizes/font_size = 14
+text = "CALM (0%)"
+
+[node name="StressBar" type="ProgressBar" parent="StressPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="ConditionPanel" type="PanelContainer" parent="."]
+offset_left = 18.0
+offset_top = 138.0
+offset_right = 200.0
+offset_bottom = 184.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_panel")
+
+[node name="Margin" type="MarginContainer" parent="ConditionPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+
+[node name="VBox" type="VBoxContainer" parent="ConditionPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="HpLabel" type="Label" parent="ConditionPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.86, 0.64, 1)
+theme_override_font_sizes/font_size = 14
+text = "HP 100 | STAM 100"
+
+[node name="HpBar" type="ProgressBar" parent="ConditionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 5)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="StamBar" type="ProgressBar" parent="ConditionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 5)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="TopCenterNPCControls" type="HBoxContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 16.0
+offset_right = 160.0
+offset_bottom = 60.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="BtnAIToggle" type="Button" parent="TopCenterNPCControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "AI: PASSIVE"
+
+[node name="BtnRespawnNPC" type="Button" parent="TopCenterNPCControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "RESPAWN NPCs"
+
+[node name="TopRightControls" type="HBoxContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -384.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = 64.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="BtnInventory" type="Button" parent="TopRightControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "INV"
+
+[node name="BtnSwitch" type="Button" parent="TopRightControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "SWITCH"
+
+[node name="BtnGunsmith" type="Button" parent="TopRightControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "GUNSMITH"
+
+[node name="BtnMap" type="Button" parent="TopRightControls"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_top_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_top_btn_pressed")
+text = "MAP"
+
+[node name="RightControls" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -362.0
+offset_top = -316.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="BtnFire" type="Control" parent="RightControls"]
+layout_mode = 0
+offset_left = 212.0
+offset_top = 136.0
+offset_right = 320.0
+offset_bottom = 244.0
+script = ExtResource("4_tbtn")
+label_text = "FIRE"
+icon_type = "fire"
+is_circle = true
+forward_drag_to_aim = true
+font_size = 14
+
+[node name="BtnADS" type="Control" parent="RightControls"]
+layout_mode = 0
+offset_left = 244.0
+offset_top = 36.0
+offset_right = 320.0
+offset_bottom = 112.0
+script = ExtResource("4_tbtn")
+label_text = "ADS"
+icon_type = "ads"
+is_circle = true
+forward_drag_to_aim = true
+is_toggle_visual = true
+font_size = 14
+
+[node name="BtnJump" type="Control" parent="RightControls"]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 18.0
+offset_right = 210.0
+offset_bottom = 84.0
+script = ExtResource("4_tbtn")
+label_text = "JUMP"
+icon_type = "jump"
+is_circle = true
+font_size = 14
+
+[node name="BtnReload" type="Control" parent="RightControls"]
+layout_mode = 0
+offset_left = 116.0
+offset_top = 198.0
+offset_right = 182.0
+offset_bottom = 264.0
+script = ExtResource("4_tbtn")
+label_text = "RELOAD"
+icon_type = "reload"
+is_circle = true
+font_size = 14
+
+[node name="BtnCrouch" type="Control" parent="RightControls"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 198.0
+offset_right = 90.0
+offset_bottom = 264.0
+script = ExtResource("4_tbtn")
+label_text = "CROUCH"
+icon_type = "crouch"
+is_circle = true
+is_toggle_visual = true
+font_size = 14
+
+[node name="RaidTimerLabel" type="Label" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 66.0
+offset_right = 220.0
+offset_bottom = 92.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.84, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text = "BASE HIDEOUT | ₽ 35000"
+
+[node name="ExtractBanner" type="Label" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -210.0
+offset_top = 98.0
+offset_right = 210.0
+offset_bottom = 136.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.98, 0.52, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "EXTRACTING... 8.0s"

@@ -1,0 +1,190 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/deploy_overlay.gd" id="1_deploy"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deploy_bg"]
+bg_color = Color(0.135, 0.155, 0.165, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.46, 0.9)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="DeployOverlay" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_deploy")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.06, 0.62)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = 34.0
+offset_right = -48.0
+offset_bottom = -34.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_deploy_bg")
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Panel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.84, 0.74, 1)
+theme_override_font_sizes/font_size = 20
+text = "RADIO TERMINAL — OPERATION DEPLOYMENT"
+
+[node name="BtnScavKit" type="Button" parent="Panel/Margin/VBox/Header"]
+visible = false
+custom_minimum_size = Vector2(210, 50)
+layout_mode = 2
+focus_mode = 0
+text = "CLAIM SCAV KIT (GRATIS)"
+
+[node name="CloseButton" type="Button" parent="Panel/Margin/VBox/Header"]
+custom_minimum_size = Vector2(108, 50)
+layout_mode = 2
+focus_mode = 0
+text = "CLOSE"
+
+[node name="Body" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="LeftCol" type="VBoxContainer" parent="Panel/Margin/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="LoadoutPanel" type="PanelContainer" parent="Panel/Margin/VBox/Body/LeftCol"]
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Hdr" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.72, 0.62, 1)
+theme_override_font_sizes/font_size = 15
+text = "ACTIVE LOADOUT"
+
+[node name="LoadoutLabel" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Senjata: SBR-74M"
+
+[node name="BackpackLabel" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.74, 0.78, 0.78, 1)
+text = "Backpack: 1 item"
+
+[node name="WarningLabel" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/LoadoutPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.44, 0.36, 1)
+autowrap_mode = 3
+text = "Warning"
+
+[node name="ContractsPanel" type="PanelContainer" parent="Panel/Margin/VBox/Body/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="Panel/Margin/VBox/Body/LeftCol/ContractsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin/VBox/Body/LeftCol/ContractsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Hdr" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/ContractsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.72, 0.62, 1)
+theme_override_font_sizes/font_size = 15
+text = "KONTRAK AKTIF"
+
+[node name="ContractsList" type="Label" parent="Panel/Margin/VBox/Body/LeftCol/ContractsPanel/Margin/VBox"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Belum ada kontrak aktif."
+
+[node name="RightCol" type="VBoxContainer" parent="Panel/Margin/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="DestLabel" type="Label" parent="Panel/Margin/VBox/Body/RightCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.72, 0.62, 1)
+theme_override_font_sizes/font_size = 15
+text = "PILIH ZONA OPERASI"
+
+[node name="ModeRaid" type="Button" parent="Panel/Margin/VBox/Body/RightCol"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+focus_mode = 0
+text = "NOVIGRAD COMBAT RAID (EXTRACTION PvE)"
+
+[node name="ModeRange" type="Button" parent="Panel/Margin/VBox/Body/RightCol"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+focus_mode = 0
+text = "FIRING RANGE (LATIHAN SANDBOX)"
+
+[node name="ModeDesc" type="Label" parent="Panel/Margin/VBox/Body/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.80, 0.82, 0.80, 1)
+autowrap_mode = 3
+text = "Detail operasi..."
+
+[node name="BtnDeploy" type="Button" parent="Panel/Margin/VBox/Body/RightCol"]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+focus_mode = 0
+text = "DEPLOY SEKARANG"

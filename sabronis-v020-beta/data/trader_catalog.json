@@ -1,0 +1,190 @@
+{
+  "schema_version": "2.0.0",
+  "trader": {
+    "id": "npc_trader_viktor",
+    "display_name": "Viktor Kolesnikov",
+    "title": "Hideout Quartermaster",
+    "glb_path": "res://assets/characters/npc_trader.glb",
+    "tiers": [
+      {
+        "tier": 1,
+        "min_reputation": 0,
+        "label": "Tier 1 — Recruit"
+      },
+      {
+        "tier": 2,
+        "min_reputation": 150,
+        "label": "Tier 2 — Contractor"
+      },
+      {
+        "tier": 3,
+        "min_reputation": 350,
+        "label": "Tier 3 — Veteran"
+      }
+    ],
+    "repair_service": {
+      "enabled": true,
+      "default_cost_per_point": 120,
+      "max_durability_wear_ratio": 0.05
+    }
+  },
+  "contracts": [
+    {
+      "id": "cnt_01_first_extraction",
+      "title": "First Steps in Novigrad",
+      "description": "Deploy ke Novigrad Industrial District, amankan 2 item medis atau makanan, lalu extract hidup-hidup.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "SUPPLY",
+      "target_category": "medical",
+      "required_quantity": 2,
+      "target_zone": "any",
+      "min_reputation": 0,
+      "reward_currency": 8000,
+      "reward_reputation": 40,
+      "is_repeatable": false
+    },
+    {
+      "id": "cnt_02_copper_salvage",
+      "title": "Industrial Salvage",
+      "description": "Kumpulkan 2 Copper Wire Coil dari area Factory Complex atau Railway Yard.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RECOVERY",
+      "target_id": "loot_ind_copper_coil",
+      "required_quantity": 2,
+      "target_zone": "factory_complex",
+      "min_reputation": 0,
+      "reward_currency": 11000,
+      "reward_reputation": 50,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_03_street_recon",
+      "title": "Commercial Street Recon",
+      "description": "Temukan Novigrad Tactical Map di Commercial Street atau Residential Block dan bawa keluar.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RETRIEVAL",
+      "target_id": "loot_doc_tactical_map",
+      "required_quantity": 1,
+      "target_zone": "commercial_street",
+      "min_reputation": 40,
+      "reward_currency": 14000,
+      "reward_reputation": 65,
+      "is_repeatable": false
+    },
+    {
+      "id": "cnt_04_signal_intercept",
+      "title": "Signal Intercept",
+      "description": "Ambil 1 Encrypted Flash Drive dari kabinet kantor dan serahkan ke Viktor.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RETRIEVAL",
+      "target_id": "loot_doc_encrypted_usb",
+      "required_quantity": 1,
+      "target_zone": "residential_block",
+      "min_reputation": 80,
+      "reward_currency": 18000,
+      "reward_reputation": 75,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_05_power_grid",
+      "title": "Hideout Power Grid",
+      "description": "Kumpulkan 1 Diesel Fuel Canister dan 1 High-Capacity Power Cell untuk generator Hideout.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "SUPPLY",
+      "target_ids": [
+        "loot_ind_fuel_canister",
+        "loot_elec_power_cell"
+      ],
+      "required_quantity": 2,
+      "target_zone": "factory_complex",
+      "min_reputation": 120,
+      "reward_currency": 24000,
+      "reward_reputation": 90,
+      "is_repeatable": false
+    },
+    {
+      "id": "cnt_06_clear_raiders",
+      "title": "Railway Cleanup",
+      "description": "Eliminasi 4 Hostile Raider di sekitar Railway Yard atau Factory Complex.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "ELIMINATION",
+      "target_id": "npc_hostile",
+      "required_quantity": 4,
+      "target_zone": "railway_yard",
+      "min_reputation": 150,
+      "reward_currency": 22000,
+      "reward_reputation": 85,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_07_classified_dossier",
+      "title": "Black File Extraction",
+      "description": "Buka brankas di Factory Complex dan extract dengan Classified Intel Folder.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RETRIEVAL",
+      "target_id": "loot_doc_classified_folder",
+      "required_quantity": 1,
+      "target_zone": "factory_complex",
+      "min_reputation": 220,
+      "reward_currency": 35000,
+      "reward_reputation": 120,
+      "is_repeatable": false
+    },
+    {
+      "id": "cnt_08_golden_run",
+      "title": "Novigrad Vault",
+      "description": "Temukan Stamped Gold Bullion dan extract lewat Extraction Point mana pun.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "DELIVERY",
+      "target_id": "loot_val_gold_bullion",
+      "required_quantity": 1,
+      "target_zone": "any",
+      "min_reputation": 300,
+      "reward_currency": 45000,
+      "reward_reputation": 150,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_07_medical_readiness",
+      "title": "Field Trauma Readiness",
+      "description": "Bawa keluar 1 CMS Surgical Kit dan 2 SAM Field Splint dari Novigrad untuk persediaan klinik Viktor.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RECOVERY",
+      "target_id": "med_cms_surgical_kit",
+      "required_quantity": 1,
+      "target_zone": "any",
+      "min_reputation": 50,
+      "reward_currency": 18000,
+      "reward_reputation": 60,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_08_gpu_salvage",
+      "title": "High-Tech Silicon Hunt",
+      "description": "Temukan 1 Dual-Fan Graphics Card (GPU) dari perkantoran atau brankas Novigrad lalu extract.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RETRIEVAL",
+      "target_id": "loot_elec_gpu_card",
+      "required_quantity": 1,
+      "target_zone": "commercial_street",
+      "min_reputation": 150,
+      "reward_currency": 38000,
+      "reward_reputation": 90,
+      "is_repeatable": true
+    },
+    {
+      "id": "cnt_09_golden_lion_trophy",
+      "title": "Crown of Novigrad",
+      "description": "Amankan patung langka Leo Aureus Golden Lion dari brankas baja dan bawa pulang dengan selamat.",
+      "issuer_id": "npc_trader_viktor",
+      "objective_type": "RETRIEVAL",
+      "target_id": "loot_val_golden_lion",
+      "required_quantity": 1,
+      "target_zone": "any",
+      "min_reputation": 250,
+      "reward_currency": 65000,
+      "reward_reputation": 140,
+      "is_repeatable": false
+    }
+  ]
+}

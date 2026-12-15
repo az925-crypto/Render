@@ -1,0 +1,132 @@
+name: Build PROJECT SABRONIS v0.2.0-beta Android APK (arm64-v8a)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Release version name (e.g. sabronis-v0.2.0-beta)"
+        required: false
+        default: "sabronis-v0.2.0-beta"
+  push:
+    branches:
+      - main
+    paths:
+      - "sabronis-v020-beta/**"
+      - ".github/workflows/build-sabronis-v020-beta.yml"
+    tags:
+      - "sabronis-v*"
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE: "stable"
+  PROJECT_DIR: "sabronis-v020-beta"
+  APK_NAME: "PROJECT_SABRONIS_v0.2.0-beta_arm64.apk"
+
+defaults:
+  run:
+    working-directory: sabronis-v020-beta
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Java 17 (for Android signing & apksigner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Cache Godot 4.8 Binary & Export Templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/godot-ci
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-linux-android-v1
+
+      - name: Download Godot 4.8 Linux & Android Export Templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.cache/godot-ci ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}"
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -o /tmp/godot.zip -d ~/.cache/godot-ci
+          chmod +x ~/.cache/godot-ci/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64
+
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -o /tmp/templates.tpz -d /tmp/templates_raw
+          cp -r /tmp/templates_raw/templates/android* ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/
+          cp /tmp/templates_raw/templates/version.txt ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/ || true
+          rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/templates_raw
+
+      - name: Strip Dev-Only MCP Plugin from CI Build (Zero Runtime Errors)
+        run: |
+          sed -i '/MCPRuntimeProbe=/d' project.godot
+          sed -i '/godot_mcp\/plugin.cfg/d' project.godot
+          rm -rf addons/godot_mcp
+
+      - name: Prepare Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/signing
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/signing/release.keystore
+            R_USER="${KEY_ALIAS}"
+            R_PASS="${KEYSTORE_PASS}"
+            echo "SIGN_MODE=release" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/signing/release.keystore \
+              -storepass sabronisbeta123 \
+              -keypass sabronisbeta123 \
+              -alias sabronis \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=PROJECT SABRONIS, OU=Beta, O=Sabronis, L=Palembang, C=ID"
+            R_USER="sabronis"
+            R_PASS="sabronisbeta123"
+            echo "SIGN_MODE=beta-ephemeral" >> "$GITHUB_ENV"
+          fi
+
+          printf '\nkeystore/release="/tmp/signing/release.keystore"\nkeystore/release_user="%s"\nkeystore/release_password="%s"\n' "$R_USER" "$R_PASS" >> export_presets.cfg
+
+      - name: Import Assets (ETC2/ASTC VRAM Compression) & Export Slim APK
+        run: |
+          set -euo pipefail
+          GODOT_BIN=~/.cache/godot-ci/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64
+          mkdir -p build
+          "$GODOT_BIN" --headless --path . --import --quit
+          "$GODOT_BIN" --headless --path . --export-release "Android" "build/${APK_NAME}"
+          ls -lh "build/${APK_NAME}"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT_SABRONIS_v0.2.0-beta_arm64
+          path: ${{ env.PROJECT_DIR }}/build/${{ env.APK_NAME }}
+          retention-days: 14
+
+      - name: Publish GitHub Release (on tag push sabronis-v*)
+        if: startsWith(github.ref, 'refs/tags/sabronis-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PROJECT_DIR }}/build/${{ env.APK_NAME }}
+          name: "PROJECT SABRONIS ${{ github.ref_name }} (Android arm64-v8a)"
+          body: |
+            Open Beta Android Release APK (`arm64-v8a`, slimmed with ETC2/ASTC VRAM texture compression & MCP dev plugin stripped).
+            Signing mode: `${{ env.SIGN_MODE }}`.
+          prerelease: true

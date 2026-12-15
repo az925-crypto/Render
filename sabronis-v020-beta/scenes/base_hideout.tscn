@@ -1,0 +1,391 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/base_hideout.gd" id="1_base"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tactical_hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/gunsmith_overlay.tscn" id="4_gunsmith"]
+[ext_resource type="PackedScene" path="res://scenes/inventory/inventory_overlay.tscn" id="5_inv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/trader_contracts_overlay.tscn" id="6_trader_ui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/deploy_overlay.tscn" id="7_deploy_ui"]
+[ext_resource type="Script" path="res://scripts/world/hideout_station.gd" id="8_station"]
+[ext_resource type="PackedScene" path="res://scenes/ai/npc_agent.tscn" id="9_npc"]
+[ext_resource type="PackedScene" path="res://assets/environment/base/base_trader_counter.glb" id="10_counter"]
+[ext_resource type="PackedScene" path="res://assets/environment/base/base_stash_rack.glb" id="11_stash"]
+[ext_resource type="PackedScene" path="res://assets/environment/base/base_gunsmith_workbench.glb" id="12_workbench"]
+[ext_resource type="PackedScene" path="res://assets/environment/base/base_radio_desk.glb" id="13_radio"]
+[ext_resource type="PackedScene" path="res://assets/environment/base/base_diesel_generator.glb" id="14_gen"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_factory_floor_slab.glb" id="15_floor"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_factory_wall_solid.glb" id="16_wall"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_factory_wall_window.glb" id="17_wall_win"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_factory_gate_bay.glb" id="18_gate"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_factory_roof_truss.glb" id="19_roof"]
+[ext_resource type="PackedScene" path="res://assets/environment/architecture/arch_concrete_pillar.glb" id="20_pillar"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_base"]
+sky_top_color = Color(0.220, 0.259, 0.302, 1)
+sky_horizon_color = Color(0.424, 0.463, 0.498, 1)
+sky_curve = 0.25
+ground_bottom_color = Color(0.133, 0.149, 0.161, 1)
+ground_horizon_color = Color(0.35, 0.38, 0.41, 1)
+sun_angle_max = 18.0
+
+[sub_resource type="Sky" id="Sky_base"]
+sky_material = SubResource("ProceduralSkyMaterial_base")
+
+[sub_resource type="Environment" id="Environment_base"]
+background_mode = 2
+background_energy_multiplier = 0.65
+sky = SubResource("Sky_base")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.38
+ambient_light_energy = 0.52
+tonemap_mode = 3
+tonemap_exposure = 0.94
+tonemap_white = 4.5
+glow_enabled = true
+glow_intensity = 0.32
+glow_bloom = 0.06
+glow_hdr_threshold = 1.15
+adjustment_enabled = true
+adjustment_brightness = 0.96
+adjustment_contrast = 1.10
+adjustment_saturation = 0.84
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor_col"]
+size = Vector3(16, 0.5, 16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_col"]
+size = Vector3(16, 4.0, 0.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_station_box"]
+size = Vector3(1.8, 1.8, 1.2)
+
+[node name="BaseHideout" type="Node3D"]
+script = ExtResource("1_base")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_base")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+light_color = Color(0.76, 0.83, 0.90, 1)
+light_energy = 0.45
+
+[node name="CeilingLight_Center" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 0.5)
+light_color = Color(1, 0.839, 0.6, 1)
+light_energy = 1.35
+omni_range = 12.5
+omni_attenuation = 1.15
+
+[node name="CeilingLight_Trader" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 2.55, -4.4)
+light_color = Color(1, 0.839, 0.6, 1)
+light_energy = 2.45
+omni_range = 6.2
+omni_attenuation = 1.25
+
+[node name="CeilingLight_Stash" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.65, -4.8)
+light_color = Color(1, 0.839, 0.6, 1)
+light_energy = 2.30
+omni_range = 6.0
+omni_attenuation = 1.25
+
+[node name="CeilingLight_Workshop" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, 2.35, -0.4)
+light_color = Color(1, 0.839, 0.6, 1)
+light_energy = 2.45
+omni_range = 5.6
+omni_attenuation = 1.25
+
+[node name="CeilingLight_Radio" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 2.25, -5.6)
+light_color = Color(1, 0.839, 0.6, 1)
+light_energy = 2.15
+omni_range = 5.2
+omni_attenuation = 1.25
+
+[node name="Structure" type="Node3D" parent="."]
+
+[node name="FloorCollider" type="StaticBody3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Structure/FloorCollider"]
+shape = SubResource("BoxShape3D_floor_col")
+
+[node name="WallNorthCol" type="StaticBody3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, -8.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Structure/WallNorthCol"]
+shape = SubResource("BoxShape3D_wall_col")
+
+[node name="WallSouthCol" type="StaticBody3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 8.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Structure/WallSouthCol"]
+shape = SubResource("BoxShape3D_wall_col")
+
+[node name="WallWestCol" type="StaticBody3D" parent="Structure"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8.1, 2.0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Structure/WallWestCol"]
+shape = SubResource("BoxShape3D_wall_col")
+
+[node name="WallEastCol" type="StaticBody3D" parent="Structure"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.1, 2.0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Structure/WallEastCol"]
+shape = SubResource("BoxShape3D_wall_col")
+
+[node name="FloorTiles" type="Node3D" parent="Structure"]
+
+[node name="F_0_0" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.26, -6)
+
+[node name="F_1_0" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.26, -6)
+
+[node name="F_2_0" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.26, -6)
+
+[node name="F_3_0" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.26, -6)
+
+[node name="F_0_1" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.26, -2)
+
+[node name="F_1_1" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.26, -2)
+
+[node name="F_2_1" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.26, -2)
+
+[node name="F_3_1" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.26, -2)
+
+[node name="F_0_2" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.26, 2)
+
+[node name="F_1_2" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.26, 2)
+
+[node name="F_2_2" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.26, 2)
+
+[node name="F_3_2" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.26, 2)
+
+[node name="F_0_3" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -0.26, 6)
+
+[node name="F_1_3" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.26, 6)
+
+[node name="F_2_3" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.26, 6)
+
+[node name="F_3_3" parent="Structure/FloorTiles" instance=ExtResource("15_floor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.26, 6)
+
+[node name="Walls" type="Node3D" parent="Structure"]
+
+[node name="WN_0" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -8)
+
+[node name="WN_1" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -8)
+
+[node name="WN_2" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -8)
+
+[node name="WN_3" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -8)
+
+[node name="WS_0" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6, 0, 8)
+
+[node name="WS_1" parent="Structure/Walls" instance=ExtResource("18_gate")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 0, 8)
+
+[node name="WS_2" parent="Structure/Walls" instance=ExtResource("18_gate")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 0, 8)
+
+[node name="WS_3" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0, 8)
+
+[node name="WW_0" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0, -6)
+
+[node name="WW_1" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0, -2)
+
+[node name="WW_2" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0, 2)
+
+[node name="WW_3" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0, 6)
+
+[node name="WE_0" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, -6)
+
+[node name="WE_1" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, -2)
+
+[node name="WE_2" parent="Structure/Walls" instance=ExtResource("17_wall_win")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, 2)
+
+[node name="WE_3" parent="Structure/Walls" instance=ExtResource("16_wall")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, 6)
+
+[node name="Pillar_NW" parent="Structure" instance=ExtResource("20_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 0, -7.6)
+
+[node name="Pillar_NE" parent="Structure" instance=ExtResource("20_pillar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 0, -7.6)
+
+[node name="Stations" type="Node3D" parent="."]
+
+[node name="TraderStation" type="Node3D" parent="Stations"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0, -4.6)
+
+[node name="CounterMesh" parent="Stations/TraderStation" instance=ExtResource("10_counter")]
+
+[node name="TraderNPC" parent="Stations/TraderStation" instance=ExtResource("9_npc")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -0.95)
+archetype = "npc_trader"
+combat_active = false
+
+[node name="InteractProxy" type="StaticBody3D" parent="Stations/TraderStation"]
+script = ExtResource("8_station")
+station_type = "trader"
+prompt_text = "Viktor Kolesnikov — Trader & Contracts"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/TraderStation/InteractProxy"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("BoxShape3D_station_box")
+
+[node name="Sign" type="Label3D" parent="Stations/TraderStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+billboard = 1
+modulate = Color(0.96, 0.85, 0.56, 1)
+text = "TRADER & CONTRACTS"
+font_size = 32
+
+[node name="StashStation" type="Node3D" parent="Stations"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0, -5.0)
+
+[node name="RackMesh" parent="Stations/StashStation" instance=ExtResource("11_stash")]
+
+[node name="InteractProxy" type="StaticBody3D" parent="Stations/StashStation"]
+script = ExtResource("8_station")
+station_type = "stash"
+prompt_text = "Stash & Loadout Manager"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/StashStation/InteractProxy"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+shape = SubResource("BoxShape3D_station_box")
+
+[node name="Sign" type="Label3D" parent="Stations/StashStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+billboard = 1
+modulate = Color(0.70, 0.88, 0.96, 1)
+text = "STASH & LOADOUT"
+font_size = 32
+
+[node name="GunsmithStation" type="Node3D" parent="Stations"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.4, 0, -0.4)
+
+[node name="WorkbenchMesh" parent="Stations/GunsmithStation" instance=ExtResource("12_workbench")]
+
+[node name="InteractProxy" type="StaticBody3D" parent="Stations/GunsmithStation"]
+script = ExtResource("8_station")
+station_type = "gunsmith"
+prompt_text = "Gunsmith Workbench (Modding)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/GunsmithStation/InteractProxy"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("BoxShape3D_station_box")
+
+[node name="Sign" type="Label3D" parent="Stations/GunsmithStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+billboard = 1
+modulate = Color(0.95, 0.72, 0.44, 1)
+text = "GUNSMITH WORKBENCH"
+font_size = 32
+
+[node name="RadioDeployStation" type="Node3D" parent="Stations"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0, -5.8)
+
+[node name="RadioMesh" parent="Stations/RadioDeployStation" instance=ExtResource("13_radio")]
+
+[node name="InteractProxy" type="StaticBody3D" parent="Stations/RadioDeployStation"]
+script = ExtResource("8_station")
+station_type = "deploy"
+prompt_text = "Radio Desk — DEPLOY RAID"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/RadioDeployStation/InteractProxy"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("BoxShape3D_station_box")
+
+[node name="Sign" type="Label3D" parent="Stations/RadioDeployStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+billboard = 1
+modulate = Color(0.45, 0.96, 0.55, 1)
+text = "DEPLOY TERMINAL"
+font_size = 36
+
+[node name="GeneratorStation" type="Node3D" parent="Stations"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.3, 0, 1.8)
+
+[node name="GenMesh" parent="Stations/GeneratorStation" instance=ExtResource("14_gen")]
+
+[node name="GenLight" type="OmniLight3D" parent="Stations/GeneratorStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+light_color = Color(0.45, 0.92, 0.52, 1)
+light_energy = 1.4
+omni_range = 4.5
+
+[node name="InteractProxy" type="StaticBody3D" parent="Stations/GeneratorStation"]
+script = ExtResource("8_station")
+station_type = "generator"
+prompt_text = "Diesel Generator (Power Status)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/GeneratorStation/InteractProxy"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("BoxShape3D_station_box")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 1.8)
+safe_zone_mode = true
+
+[node name="TacticalHUD" parent="." instance=ExtResource("3_hud")]
+player_path = NodePath("../Player")
+gunsmith_path = NodePath("../GunsmithLayer/GunsmithOverlay")
+inventory_path = NodePath("../InventoryLayer/InventoryOverlay")
+trader_path = NodePath("../TraderLayer/TraderContractsOverlay")
+deploy_path = NodePath("../DeployLayer/DeployOverlay")
+
+[node name="GunsmithLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="GunsmithOverlay" parent="GunsmithLayer" instance=ExtResource("4_gunsmith")]
+visible = false
+
+[node name="InventoryLayer" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="InventoryOverlay" parent="InventoryLayer" instance=ExtResource("5_inv")]
+visible = false
+
+[node name="TraderLayer" type="CanvasLayer" parent="."]
+layer = 12
+
+[node name="TraderContractsOverlay" parent="TraderLayer" instance=ExtResource("6_trader_ui")]
+visible = false
+
+[node name="DeployLayer" type="CanvasLayer" parent="."]
+layer = 13
+
+[node name="DeployOverlay" parent="DeployLayer" instance=ExtResource("7_deploy_ui")]
+visible = false

@@ -1,0 +1,11 @@
+# Godot 4 cache & local build artifacts
+.godot/
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.tmp
+*.bak
+*.zip
+__pycache__/

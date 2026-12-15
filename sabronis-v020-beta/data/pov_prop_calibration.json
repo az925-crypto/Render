@@ -1,0 +1,367 @@
+{
+  "project": "PROJECT SABRONIS v0.2.0",
+  "engine_target": "Godot 4.8",
+  "pov_camera": {
+    "position": [
+      0,
+      1.62,
+      0.04
+    ],
+    "fov_deg": 70
+  },
+  "sockets": {
+    "PropSocket_R": {
+      "parent_bone": "Hand_R",
+      "local_offset": [
+        0.022,
+        -0.074,
+        -0.022
+      ]
+    },
+    "PropSocket_L": {
+      "parent_bone": "Hand_L",
+      "local_offset": [
+        -0.022,
+        -0.074,
+        -0.022
+      ]
+    }
+  },
+  "clips": {
+    "Inspect_Red_Golden_Lion": {
+      "duration_s": 3.2,
+      "prop_glb": "loot_val_golden_lion.glb",
+      "socket": "PropSocket_L",
+      "anchor": "bottom",
+      "offset_pos": [
+        -0.032,
+        -0.012,
+        -0.008
+      ],
+      "offset_rot_deg": [
+        -33,
+        -7,
+        76
+      ],
+      "target_size_m": 0.165,
+      "pivot_anim": []
+    },
+    "Inspect_Red_Diamond_Case": {
+      "duration_s": 3.2,
+      "prop_glb": "loot_val_diamond_case.glb",
+      "socket": "PropSocket_L",
+      "anchor": "bottom",
+      "offset_pos": [
+        -0.03,
+        -0.012,
+        -0.012
+      ],
+      "offset_rot_deg": [
+        -84,
+        11,
+        61
+      ],
+      "target_size_m": 0.11,
+      "pivot_anim": [
+        {
+          "node": "Lid_Pivot",
+          "property": "rotation",
+          "axis": "x",
+          "from": 0,
+          "to": -105,
+          "unit": "deg",
+          "t_start": 0.45,
+          "t_end": 1.05,
+          "hold_until": 2.3,
+          "close_end": 2.8
+        }
+      ]
+    },
+    "Inspect_Red_Thermal_Core": {
+      "duration_s": 3,
+      "prop_glb": "loot_elec_thermal_core.glb",
+      "socket": "PropSocket_R",
+      "anchor": "center",
+      "offset_pos": [
+        0.036,
+        -0.014,
+        -0.014
+      ],
+      "offset_rot_deg": [
+        -92,
+        22,
+        -26
+      ],
+      "target_size_m": 0.155,
+      "pivot_anim": []
+    },
+    "Inspect_Red_Black_Box": {
+      "duration_s": 3.2,
+      "prop_glb": "loot_elec_black_box.glb",
+      "socket": "PropSocket_R",
+      "anchor": "center",
+      "offset_pos": [
+        0.088,
+        -0.018,
+        -0.01
+      ],
+      "offset_rot_deg": [
+        -115,
+        17,
+        -11
+      ],
+      "target_size_m": 0.185,
+      "pivot_anim": []
+    },
+    "Inspect_Red_Gold_Bullion": {
+      "duration_s": 3,
+      "prop_glb": "loot_val_gold_bullion.glb",
+      "socket": "PropSocket_R",
+      "anchor": "bottom",
+      "offset_pos": [
+        0.03,
+        -0.012,
+        -0.012
+      ],
+      "offset_rot_deg": [
+        -56,
+        -6,
+        -67
+      ],
+      "target_size_m": 0.145,
+      "pivot_anim": []
+    },
+    "Inspect_Red_Antique_Watch": {
+      "duration_s": 3.2,
+      "prop_glb": "loot_val_antique_watch.glb",
+      "socket": "PropSocket_L",
+      "anchor": "center",
+      "offset_pos": [
+        -0.028,
+        -0.012,
+        -0.01
+      ],
+      "offset_rot_deg": [
+        -51,
+        15,
+        60
+      ],
+      "target_size_m": 0.085,
+      "pivot_anim": []
+    },
+    "Inspect_Red_Classified_Folder": {
+      "duration_s": 3.2,
+      "prop_glb": "loot_doc_classified_folder.glb",
+      "socket": "PropSocket_L",
+      "anchor": "bottom",
+      "offset_pos": [
+        -0.036,
+        -0.042,
+        -0.03
+      ],
+      "offset_rot_deg": [
+        -49,
+        11,
+        67
+      ],
+      "target_size_m": 0.245,
+      "pivot_anim": [
+        {
+          "node": "Cover_Pivot",
+          "property": "rotation",
+          "axis": "z",
+          "from": 0,
+          "to": 110,
+          "unit": "deg",
+          "t_start": 0.5,
+          "t_end": 1.2,
+          "hold_until": 2.2,
+          "close_end": 2.8
+        }
+      ]
+    },
+    "Med_Bandage": {
+      "duration_s": 3,
+      "prop_glb": "loot_med_bandage_roll.glb",
+      "socket": "PropSocket_R",
+      "anchor": "center",
+      "offset_pos": [
+        0.04,
+        -0.038,
+        0.012
+      ],
+      "offset_rot_deg": [
+        42,
+        46,
+        -79
+      ],
+      "target_size_m": 0.088,
+      "pivot_anim": []
+    },
+    "Med_Medkit": {
+      "duration_s": 3.6,
+      "prop_glb": "med_military_medkit.glb",
+      "socket": "PropSocket_L",
+      "anchor": "bottom",
+      "offset_pos": [
+        -0.03,
+        -0.016,
+        -0.02
+      ],
+      "offset_rot_deg": [
+        -58,
+        -18,
+        46
+      ],
+      "target_size_m": 0.168,
+      "pivot_anim": [
+        {
+          "node": "Lid_Pivot",
+          "property": "rotation",
+          "axis": "x",
+          "from": 0,
+          "to": -105,
+          "unit": "deg",
+          "t_start": 0.45,
+          "t_end": 1.05,
+          "hold_until": 2.8,
+          "close_end": 3.3
+        }
+      ]
+    },
+    "Med_Splint": {
+      "duration_s": 3.5,
+      "prop_glb": "med_field_splint.glb",
+      "socket": "PropSocket_R",
+      "anchor": "center",
+      "offset_pos": [
+        0.032,
+        -0.01,
+        -0.01
+      ],
+      "offset_rot_deg": [
+        -93,
+        37,
+        -11
+      ],
+      "target_size_m": 0.175,
+      "pivot_anim": []
+    },
+    "Med_Surgical": {
+      "duration_s": 4.5,
+      "prop_glb": "med_cms_surgical_kit.glb",
+      "socket": "PropSocket_L",
+      "anchor": "bottom",
+      "offset_pos": [
+        -0.032,
+        -0.012,
+        -0.012
+      ],
+      "offset_rot_deg": [
+        -44,
+        -3,
+        68
+      ],
+      "target_size_m": 0.172,
+      "pivot_anim": []
+    },
+    "Med_Painkiller": {
+      "duration_s": 2.2,
+      "prop_glb": "med_painkiller_bottle.glb",
+      "socket": "PropSocket_L",
+      "anchor": "center",
+      "offset_pos": [
+        -0.026,
+        -0.014,
+        -0.012
+      ],
+      "offset_rot_deg": [
+        -94,
+        -21,
+        11
+      ],
+      "target_size_m": 0.092,
+      "pivot_anim": [
+        {
+          "node": "Cap_Pivot",
+          "property": "rotation",
+          "axis": "y",
+          "from": 0,
+          "to": 360,
+          "unit": "deg",
+          "t_start": 0.35,
+          "t_end": 1.05,
+          "hold_until": 1.75,
+          "close_end": 2.05
+        },
+        {
+          "node": "Cap_Pivot",
+          "property": "position",
+          "axis": "y",
+          "from": 0,
+          "to": 0.045,
+          "unit": "m",
+          "t_start": 0.35,
+          "t_end": 1.05,
+          "hold_until": 1.75,
+          "close_end": 2.05
+        }
+      ]
+    },
+    "Med_Stim": {
+      "duration_s": 2,
+      "prop_glb": "loot_med_injector_stim.glb",
+      "socket": "PropSocket_R",
+      "anchor": "center",
+      "offset_pos": [
+        0.036,
+        -0.018,
+        -0.01
+      ],
+      "offset_rot_deg": [
+        -97,
+        21,
+        40
+      ],
+      "target_size_m": 0.135,
+      "pivot_anim": [
+        {
+          "node": "Cap_Pivot",
+          "property": "position",
+          "axis": "y",
+          "from": 0,
+          "to": -0.05,
+          "unit": "m",
+          "t_start": 0.25,
+          "t_end": 0.65,
+          "hold_until": 2.05,
+          "close_end": 2.05
+        },
+        {
+          "node": "Plunger_Pivot",
+          "property": "position",
+          "axis": "y",
+          "from": 0,
+          "to": -0.028,
+          "unit": "m",
+          "t_start": 1.05,
+          "t_end": 1.6,
+          "hold_until": 2.05,
+          "close_end": 2.05
+        },
+        {
+          "node": "Stim_Liquid",
+          "property": "liquidScaleY",
+          "axis": "y",
+          "from": 1,
+          "to": 0.12,
+          "unit": "scale_y",
+          "t_start": 1.05,
+          "t_end": 1.6,
+          "hold_until": 2.05,
+          "close_end": 2.05
+        }
+      ]
+    }
+  }
+}

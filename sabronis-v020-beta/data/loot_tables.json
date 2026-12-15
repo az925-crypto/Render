@@ -1,0 +1,609 @@
+{
+  "schema_version": "2.0.0",
+  "containers": {
+    "cont_duffel_bag": {
+      "display_name": "Tactical Duffel Bag",
+      "glb_path": "res://assets/props/containers/cont_duffel_bag.glb",
+      "min_items": 0,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_food_canned_ration",
+          "weight": 22
+        },
+        {
+          "item_id": "loot_food_water_canteen",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_med_bandage_roll",
+          "weight": 20
+        },
+        {
+          "item_id": "loot_elec_battery_pack",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_ind_copper_coil",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_val_vintage_camera",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_gear_ammo_box",
+          "weight": 6
+        },
+        {
+          "item_id": "loot_val_pocket_lighter",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_food_energy_drink",
+          "weight": 15
+        },
+        {
+          "item_id": "loot_doc_passport_stack",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_elec_smartphone",
+          "weight": 11
+        },
+        {
+          "item_id": "loot_ind_duct_tape",
+          "weight": 12
+        },
+        {
+          "item_id": "med_painkiller_bottle",
+          "weight": 12
+        },
+        {
+          "item_id": "med_field_splint",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_val_gold_ring",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_val_silver_cup",
+          "weight": 6
+        },
+        {
+          "item_id": "loot_val_bronze_teapot",
+          "weight": 2
+        },
+        {
+          "item_id": "loot_val_porcelain_vase",
+          "weight": 1
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_filing_cabinet": {
+      "display_name": "Office Filing Cabinet",
+      "glb_path": "res://assets/props/containers/cont_filing_cabinet.glb",
+      "min_items": 0,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_doc_tactical_map",
+          "weight": 26
+        },
+        {
+          "item_id": "loot_doc_encrypted_usb",
+          "weight": 20
+        },
+        {
+          "item_id": "loot_elec_circuit_board",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_elec_battery_pack",
+          "weight": 16
+        },
+        {
+          "item_id": "loot_doc_classified_folder",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_val_antique_watch",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_doc_passport_stack",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_elec_smartphone",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_elec_ram_stick",
+          "weight": 16
+        },
+        {
+          "item_id": "loot_elec_ssd_drive",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_doc_keycard_blue",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_elec_gpu_card",
+          "weight": 4
+        },
+        {
+          "item_id": "loot_val_pocket_lighter",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_val_gold_ring",
+          "weight": 6
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_industrial_locker": {
+      "display_name": "Industrial Locker",
+      "glb_path": "res://assets/props/containers/cont_industrial_locker.glb",
+      "min_items": 0,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_ind_copper_coil",
+          "weight": 20
+        },
+        {
+          "item_id": "loot_ind_hydraulic_valve",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_ind_toolset_box",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_ind_fuel_canister",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_gear_ballistic_helmet",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_gear_tactical_backpack",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_gear_plate_carrier",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_food_water_filter",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_ind_duct_tape",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_ind_spark_plug",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_ind_titanium_bar",
+          "weight": 6
+        },
+        {
+          "item_id": "gear_armor_t1_light_vest",
+          "weight": 10
+        },
+        {
+          "item_id": "gear_helm_t1_steel_pot",
+          "weight": 10
+        },
+        {
+          "item_id": "gear_armor_t2_police_flak",
+          "weight": 6
+        },
+        {
+          "item_id": "gear_helm_t2_pasgt_kevlar",
+          "weight": 6
+        },
+        {
+          "item_id": "loot_elec_ram_stick",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_food_energy_drink",
+          "weight": 10
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_medbox_wall": {
+      "display_name": "Wall Medical Cabinet",
+      "glb_path": "res://assets/props/containers/cont_medbox_wall.glb",
+      "min_items": 0,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_med_bandage_roll",
+          "weight": 35
+        },
+        {
+          "item_id": "loot_med_ifak_pouch",
+          "weight": 30
+        },
+        {
+          "item_id": "loot_med_injector_stim",
+          "weight": 22
+        },
+        {
+          "item_id": "loot_med_trauma_case",
+          "weight": 13
+        },
+        {
+          "item_id": "med_field_splint",
+          "weight": 22
+        },
+        {
+          "item_id": "med_painkiller_bottle",
+          "weight": 24
+        },
+        {
+          "item_id": "med_cms_surgical_kit",
+          "weight": 14
+        },
+        {
+          "item_id": "med_military_medkit",
+          "weight": 12
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_steel_safe": {
+      "display_name": "Reinforced Steel Safe",
+      "glb_path": "res://assets/props/containers/cont_steel_safe.glb",
+      "min_items": 1,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_elec_circuit_board",
+          "weight": 18
+        },
+        {
+          "item_id": "loot_elec_battery_pack",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_doc_tactical_map",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_med_trauma_case",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_doc_encrypted_usb",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_elec_mil_radio",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_val_vintage_camera",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_elec_power_cell",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_val_gold_bullion",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_doc_classified_folder",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_val_antique_watch",
+          "weight": 5
+        },
+        {
+          "item_id": "loot_val_golden_lion",
+          "weight": 6
+        },
+        {
+          "item_id": "loot_val_diamond_case",
+          "weight": 7
+        },
+        {
+          "item_id": "loot_elec_thermal_core",
+          "weight": 7
+        },
+        {
+          "item_id": "loot_elec_black_box",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_val_bronze_teapot",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_val_porcelain_vase",
+          "weight": 11
+        },
+        {
+          "item_id": "loot_val_gold_ring",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_val_silver_cup",
+          "weight": 14
+        },
+        {
+          "item_id": "loot_doc_keycard_blue",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_elec_gpu_card",
+          "weight": 9
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_supply_crate": {
+      "display_name": "Military Supply Crate",
+      "glb_path": "res://assets/props/containers/cont_supply_crate.glb",
+      "min_items": 1,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "loot_food_mre_pack",
+          "weight": 20
+        },
+        {
+          "item_id": "loot_gear_ammo_box",
+          "weight": 20
+        },
+        {
+          "item_id": "loot_elec_power_cell",
+          "weight": 15
+        },
+        {
+          "item_id": "loot_med_ifak_pouch",
+          "weight": 15
+        },
+        {
+          "item_id": "loot_ind_toolset_box",
+          "weight": 12
+        },
+        {
+          "item_id": "loot_elec_mil_radio",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_food_water_filter",
+          "weight": 8
+        },
+        {
+          "item_id": "gear_armor_t2_press_vest",
+          "weight": 10
+        },
+        {
+          "item_id": "gear_helm_t2_pasgt_kevlar",
+          "weight": 10
+        },
+        {
+          "item_id": "gear_helm_t3_fast_highcut",
+          "weight": 7
+        },
+        {
+          "item_id": "gear_armor_t4_heavy_assault",
+          "weight": 3
+        },
+        {
+          "item_id": "gear_helm_t4_altyn_visor",
+          "weight": 3
+        },
+        {
+          "item_id": "med_military_medkit",
+          "weight": 10
+        },
+        {
+          "item_id": "med_cms_surgical_kit",
+          "weight": 9
+        },
+        {
+          "item_id": "loot_elec_nvg_monocular",
+          "weight": 7
+        },
+        {
+          "item_id": "loot_ind_titanium_bar",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_elec_ssd_drive",
+          "weight": 10
+        },
+        {
+          "item_id": "loot_elec_black_box",
+          "weight": 2
+        },
+        {
+          "item_id": "loot_elec_thermal_core",
+          "weight": 2
+        }
+      ],
+      "allow_duplicates": false
+    },
+    "cont_weapon_crate": {
+      "display_name": "Tactical Weapon Crate",
+      "glb_path": "res://assets/props/containers/cont_weapon_crate.glb",
+      "min_items": 1,
+      "max_items": 3,
+      "pool": [
+        {
+          "item_id": "att_optic_reddot_compact",
+          "weight": 16
+        },
+        {
+          "item_id": "att_optic_holo_eotech",
+          "weight": 12
+        },
+        {
+          "item_id": "att_optic_acog_4x",
+          "weight": 8
+        },
+        {
+          "item_id": "att_muzzle_suppressor_rifle",
+          "weight": 7
+        },
+        {
+          "item_id": "att_muzzle_compensator",
+          "weight": 12
+        },
+        {
+          "item_id": "att_grip_vertical",
+          "weight": 12
+        },
+        {
+          "item_id": "att_tac_laser_peq",
+          "weight": 9
+        },
+        {
+          "item_id": "att_mag_stanag_60rd_drum",
+          "weight": 6
+        },
+        {
+          "item_id": "wpn_k9_smg_base",
+          "weight": 7
+        },
+        {
+          "item_id": "wpn_sbr74m_base",
+          "weight": 6
+        },
+        {
+          "item_id": "wpn_w416_base",
+          "weight": 3
+        },
+        {
+          "item_id": "wpn_dmr12_base",
+          "weight": 2
+        },
+        {
+          "item_id": "loot_gear_ammo_box",
+          "weight": 14
+        },
+        {
+          "item_id": "wpn_m92_base",
+          "weight": 8
+        },
+        {
+          "item_id": "wpn_v870_shotgun_base",
+          "weight": 6
+        },
+        {
+          "item_id": "att_optic_sniper_8x",
+          "weight": 4
+        },
+        {
+          "item_id": "att_mag_74_45rd_ext",
+          "weight": 8
+        },
+        {
+          "item_id": "att_grip_angled",
+          "weight": 10
+        },
+        {
+          "item_id": "gear_helm_t3_fast_highcut",
+          "weight": 8
+        },
+        {
+          "item_id": "gear_armor_t4_heavy_assault",
+          "weight": 4
+        },
+        {
+          "item_id": "gear_armor_t4_juggernaut_rig",
+          "weight": 2
+        },
+        {
+          "item_id": "gear_helm_t4_altyn_visor",
+          "weight": 4
+        },
+        {
+          "item_id": "gear_helm_t4_heavy_riot",
+          "weight": 2
+        },
+        {
+          "item_id": "loot_elec_nvg_monocular",
+          "weight": 8
+        },
+        {
+          "item_id": "loot_elec_thermal_core",
+          "weight": 3
+        }
+      ],
+      "allow_duplicates": false
+    }
+  },
+  "zones": {
+    "factory_complex": {
+      "display_name": "Factory Complex",
+      "risk_tier": "HIGH",
+      "loot_density": 1.4,
+      "preferred_containers": [
+        "cont_steel_safe",
+        "cont_weapon_crate",
+        "cont_industrial_locker",
+        "cont_supply_crate"
+      ]
+    },
+    "railway_yard": {
+      "display_name": "Railway Yard",
+      "risk_tier": "HIGH",
+      "loot_density": 1.2,
+      "preferred_containers": [
+        "cont_supply_crate",
+        "cont_weapon_crate",
+        "cont_industrial_locker"
+      ]
+    },
+    "commercial_street": {
+      "display_name": "Commercial Street",
+      "risk_tier": "MEDIUM",
+      "loot_density": 1.1,
+      "preferred_containers": [
+        "cont_filing_cabinet",
+        "cont_medbox_wall",
+        "cont_duffel_bag",
+        "cont_steel_safe"
+      ]
+    },
+    "residential_block": {
+      "display_name": "Residential Block",
+      "risk_tier": "MEDIUM",
+      "loot_density": 1.0,
+      "preferred_containers": [
+        "cont_duffel_bag",
+        "cont_medbox_wall",
+        "cont_filing_cabinet"
+      ]
+    },
+    "outskirts": {
+      "display_name": "Outskirts",
+      "risk_tier": "LOW",
+      "loot_density": 0.75,
+      "preferred_containers": [
+        "cont_duffel_bag",
+        "cont_supply_crate"
+      ]
+    }
+  }
+}
