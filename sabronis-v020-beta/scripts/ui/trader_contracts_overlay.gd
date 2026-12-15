@@ -488,10 +488,7 @@ func refresh_ui() -> void:
 	var next_rep: int = int(tier_info.get("next_tier_rep", -1))
 
 	title_label.text = "PASAR — VIKTOR"
-	var rep_txt: String = "%s • Rep %d" % [str(tier_info.get("label", "Tier 1")), InventoryManager.reputation]
-	if next_rep > 0:
-		rep_txt += " (Next: %d)" % next_rep
-	rep_label.text = rep_txt
+	rep_label.text = "SEMUA TIER TERBUKA"
 	money_label.text = SabronisUITheme.format_num(InventoryManager.money)
 
 	if btn_scav_kit:
@@ -657,8 +654,8 @@ func _build_buy_grid(my_tier: int) -> void:
 	_buy_sections_vbox.add_child(bottom_spacer)
 
 
-func _create_buy_card(item: ItemData, my_tier: int) -> Panel:
-	var locked: bool = (item.trader_tier > my_tier)
+func _create_buy_card(item: ItemData, _my_tier: int) -> Panel:
+	var locked: bool = false
 	var can_afford: bool = (InventoryManager.money >= item.buy_price)
 	var rarity_col: Color = ItemCatalog.get_rarity_color(item.id)
 	var fb := SabronisUITheme.font_bold()
@@ -767,9 +764,7 @@ func _refresh_buy_modal() -> void:
 	var item: ItemData = ItemCatalog.get_item(_modal_item_id)
 	if not item or not _buy_modal:
 		return
-	var tier_info: Dictionary = GameState.get_trader_tier_info() if GameState else {"tier": 1}
-	var my_tier: int = int(tier_info.get("tier", 1))
-	var locked: bool = (item.trader_tier > my_tier)
+	var locked: bool = false
 	var total: int = item.buy_price * _modal_qty
 	var affordable: bool = (InventoryManager.money >= total)
 
@@ -996,7 +991,8 @@ func _build_contracts_list() -> void:
 		var title: String = str(c.get("title", cid))
 		var desc: String = str(c.get("description", ""))
 		var reward_rub: int = int(c.get("reward_currency", 0))
-		var reward_rep: int = int(c.get("reward_reputation", 0))
+		var reward_item_id: String = str(c.get("reward_item_id", ""))
+		var reward_item_qty: int = maxi(1, int(c.get("reward_item_qty", 1)))
 		var repeatable: bool = bool(c.get("is_repeatable", false))
 		var prog: Dictionary = GameState.get_contract_progress(cid) if GameState else {}
 		var status: String = str(prog.get("status", "NOT_STARTED"))
@@ -1051,7 +1047,12 @@ func _build_contracts_list() -> void:
 		info.add_child(d_lbl)
 
 		var rew_lbl := Label.new()
-		rew_lbl.text = "HADIAH: +%s   •   +%d REP" % [SabronisUITheme.format_rub(reward_rub), reward_rep]
+		var rew_item_txt: String = ""
+		if not reward_item_id.is_empty():
+			var rew_item: ItemData = ItemCatalog.get_item(reward_item_id) if ItemCatalog else null
+			var rname: String = rew_item.display_name if rew_item else reward_item_id
+			rew_item_txt = "   •   %dx %s [MERAH]" % [reward_item_qty, rname]
+		rew_lbl.text = "HADIAH: +%s%s" % [SabronisUITheme.format_rub(reward_rub), rew_item_txt]
 		rew_lbl.add_theme_font_size_override("font_size", 16)
 		rew_lbl.add_theme_color_override("font_color", SabronisUITheme.COL_ACCENT)
 		if fb:

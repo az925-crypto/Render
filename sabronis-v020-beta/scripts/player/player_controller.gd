@@ -157,6 +157,9 @@ var _slot_reserve_mags: Dictionary = {} # slot_key -> int reserve mags
 const DEFAULT_RESERVE_MAGS := 4
 
 
+var _perf_core: Object = null
+var _ground_ray_query := PhysicsRayQueryParameters3D.new()
+
 func _ready() -> void:
 	process_priority = 20
 	add_to_group("player")
@@ -223,6 +226,8 @@ func _ready() -> void:
 		if not s_mgr.settings_changed.is_connected(_apply_settings):
 			s_mgr.settings_changed.connect(_apply_settings)
 		_apply_settings()
+	if ClassDB.class_exists(&"SabronisPerfCore"):
+		_perf_core = ClassDB.instantiate(&"SabronisPerfCore")
 	_setup_limb_health_system()
 	_setup_fullbody_operator()
 	_setup_death_cinematic()
@@ -936,10 +941,11 @@ func _detect_ground_surface() -> String:
 	if not get_world_3d():
 		return "concrete"
 	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 0.35, 0.0), global_position + Vector3(0.0, -0.65, 0.0))
-	q.collision_mask = 1
-	q.exclude = [get_rid()]
-	var hit: Dictionary = space_state.intersect_ray(q)
+	_ground_ray_query.from = global_position + Vector3(0.0, 0.35, 0.0)
+	_ground_ray_query.to = global_position + Vector3(0.0, -0.65, 0.0)
+	_ground_ray_query.collision_mask = 1
+	_ground_ray_query.exclude = [get_rid()]
+	var hit: Dictionary = space_state.intersect_ray(_ground_ray_query)
 	if not hit.is_empty():
 		return SabronisAudio.classify_surface(hit.get("collider"))
 	return "concrete"
@@ -1696,6 +1702,10 @@ func _handle_player_death(fatal_limb: String) -> void:
 		if pov_hand_controller and pov_hand_controller.is_active:
 			pov_hand_controller.stop_action(true)
 		if death_cinematic:
+			if _fullbody_root and is_instance_valid(_fullbody_root):
+				_fullbody_root.visible = true
+			if _fullbody_anim and is_instance_valid(_fullbody_anim):
+				_fullbody_anim.active = true
 			death_cinematic.start_death_cinematic(self, camera, _fullbody_root, _fullbody_skeleton, _fullbody_anim, fatal_limb, _last_hit_direction)
 		else:
 			var summary: Dictionary = GameState.trigger_kia(_pending_kia_reason)
@@ -1828,6 +1838,20 @@ func _apply_fullbody_fp_bone_mask() -> void:
 func _update_fullbody_operator(delta: float, horiz_speed: float) -> void:
 	if not _fullbody_root or not is_instance_valid(_fullbody_root):
 		return
+	# V19 Mobile GPU/CPU Optimization: hide 22k-tri skinned fullbody mesh & pause animation
+	# during normal forward FP view; show immediately when looking down at legs or in death cinematic.
+	var show_fp_body: bool = (_is_dying or is_prone or _pitch < -0.68)
+	if _fullbody_root.visible != show_fp_body:
+		_fullbody_root.visible = show_fp_body
+	if _fullbody_anim and is_instance_valid(_fullbody_anim):
+		if _fullbody_anim.active != show_fp_body:
+			_fullbody_anim.active = show_fp_body
+	if not show_fp_body:
+		if _hit_react_timer > 0.0:
+			_hit_react_timer = maxf(0.0, _hit_react_timer - delta)
+		if _aim_shoot_timer > 0.0:
+			_aim_shoot_timer = maxf(0.0, _aim_shoot_timer - delta)
+		return
 	# operator_player_fullbody.glb faces -Z (same forward axis as Camera3D at rotation.y = _yaw)
 	var back_offset: float = 0.14
 	if is_prone:
@@ -1862,8 +1886,7 @@ func _update_fullbody_operator(delta: float, horiz_speed: float) -> void:
 			_fullbody_cur_anim = target_anim
 			_fullbody_anim.play(target_anim, 0.12)
 
-	# Re-apply FP bone mask every tick so AnimationPlayer never re-exposes neck/shoulders/arms
-	_apply_fullbody_fp_bone_mask()
+	# FP bone mask already applied once per render frame in _process() (avoid double bone-scale work)
 
 
 func is_medical_action_active() -> bool:

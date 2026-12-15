@@ -6,18 +6,21 @@
       "glb_path": "res://assets/characters/npc_security.glb",
       "faction": "novigrad_guard",
       "is_hostile_to_player": true,
-      "max_hp": 110,
+      "max_hp": 125,
       "armor_reduction": 0.15,
       "walk_speed": 1.9,
       "run_speed": 4.4,
-      "sight_range_m": 38.0,
+      "sight_range_m": 46.0,
       "hearing_range_m": 22.0,
-      "accuracy_spread_deg": 3.2,
-      "burst_min": 2,
-      "burst_max": 4,
+      "accuracy_spread_deg": 3.0,
+      "burst_min": 3,
+      "burst_max": 5,
       "weapon_pool": [
         "wpn_sbr74m_base",
-        "wpn_v870_shotgun_base"
+        "wpn_w416_base",
+        "wpn_v870_shotgun_base",
+        "wpn_k9_smg_base",
+        "wpn_dmr12_base"
       ],
       "drop_loot_container": "cont_supply_crate",
       "ragdoll_impulse_scale": 1.0
@@ -27,19 +30,21 @@
       "glb_path": "res://assets/characters/npc_patrol.glb",
       "faction": "novigrad_guard",
       "is_hostile_to_player": true,
-      "max_hp": 125,
-      "armor_reduction": 0.22,
+      "max_hp": 140,
+      "armor_reduction": 0.28,
       "walk_speed": 2.1,
       "run_speed": 4.8,
-      "sight_range_m": 45.0,
+      "sight_range_m": 50.0,
       "hearing_range_m": 26.0,
       "accuracy_spread_deg": 2.4,
       "burst_min": 3,
       "burst_max": 5,
       "weapon_pool": [
-        "wpn_sbr74m_base",
         "wpn_w416_base",
-        "wpn_k9_smg_base"
+        "wpn_sbr74m_base",
+        "wpn_k9_smg_base",
+        "wpn_dmr12_base",
+        "wpn_v870_shotgun_base"
       ],
       "drop_loot_container": "cont_weapon_crate",
       "ragdoll_impulse_scale": 1.0
@@ -49,18 +54,21 @@
       "glb_path": "res://assets/characters/npc_hostile.glb",
       "faction": "raiders",
       "is_hostile_to_player": true,
-      "max_hp": 95,
-      "armor_reduction": 0.08,
+      "max_hp": 115,
+      "armor_reduction": 0.14,
       "walk_speed": 2.2,
       "run_speed": 5.1,
-      "sight_range_m": 34.0,
+      "sight_range_m": 44.0,
       "hearing_range_m": 20.0,
-      "accuracy_spread_deg": 4.2,
+      "accuracy_spread_deg": 3.4,
       "burst_min": 3,
-      "burst_max": 6,
+      "burst_max": 5,
       "weapon_pool": [
+        "wpn_sbr74m_base",
         "wpn_k9_smg_base",
         "wpn_v870_shotgun_base",
+        "wpn_w416_base",
+        "wpn_dmr12_base",
         "wpn_m92_base"
       ],
       "drop_loot_container": "cont_duffel_bag",
@@ -101,6 +109,30 @@
       "weapon_pool": [],
       "drop_loot_container": "",
       "ragdoll_impulse_scale": 0.0
+    },
+    "npc_pmc": {
+      "display_name": "Rival PMC",
+      "glb_path": "res://assets/characters/operator_player_fullbody.glb",
+      "faction": "pmc_rival",
+      "is_hostile_to_player": true,
+      "max_hp": 230,
+      "armor_reduction": 0.45,
+      "walk_speed": 2.35,
+      "run_speed": 5.2,
+      "sight_range_m": 60.0,
+      "hearing_range_m": 32.0,
+      "accuracy_spread_deg": 1.6,
+      "burst_min": 3,
+      "burst_max": 6,
+      "weapon_pool": [
+        "wpn_w416_base",
+        "wpn_sbr74m_base",
+        "wpn_dmr12_base",
+        "wpn_k9_smg_base",
+        "wpn_v870_shotgun_base"
+      ],
+      "drop_loot_container": "cont_weapon_crate",
+      "ragdoll_impulse_scale": 1.0
     }
   }
 }

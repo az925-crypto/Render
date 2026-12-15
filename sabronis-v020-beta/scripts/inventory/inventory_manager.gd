@@ -155,6 +155,9 @@ func place_item(grid: Dictionary, item_id: String, qty: int, x: int, y: int, rot
 	if not can_place_at(grid, x, y, dims.x, dims.y):
 		return {}
 
+	var final_atts: Dictionary = attachments.duplicate(true)
+	if final_atts.is_empty() and item.item_type == "weapon" and WeaponCatalog and WeaponCatalog.has_method("get_default_attachments"):
+		final_atts = WeaponCatalog.get_default_attachments(item_id)
 	var final_uid: String = uid if not uid.is_empty() else _next_uid()
 	_track_uid(final_uid)
 	var entry: Dictionary = {
@@ -166,7 +169,7 @@ func place_item(grid: Dictionary, item_id: String, qty: int, x: int, y: int, rot
 		"w": dims.x,
 		"h": dims.y,
 		"rotated": rotated,
-		"attachments": attachments.duplicate(true)
+		"attachments": final_atts
 	}
 	ensure_entry_durability(entry)
 	(grid["items"] as Array).append(entry)

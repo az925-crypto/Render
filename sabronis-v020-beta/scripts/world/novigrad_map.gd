@@ -85,6 +85,28 @@ var _terrain_w: float = 540.0
 var _terrain_d: float = 290.0
 
 var _spawned_npcs: Array[SabronisNPCAgent] = []
+var _perf_core: Object = null
+var _ai_pos_buf := PackedVector3Array()
+var _ai_fwd_buf := PackedVector3Array()
+var _ai_fac_buf := PackedInt32Array()
+var _ai_hp_buf := PackedFloat32Array()
+var _ai_alive_buf := PackedByteArray()
+var _ai_whisker_buf := PackedFloat32Array()
+var _ai_gunshots_buf := PackedVector3Array()
+var _hunt_tgt_buf := PackedVector3Array()
+var _hunt_lkp_buf := PackedVector3Array()
+var _hunt_mem_buf := PackedFloat32Array()
+var _hunt_wn_buf := PackedVector3Array()
+var _hunt_stuck_buf := PackedInt32Array()
+var _hunt_sweep_buf := PackedInt32Array()
+var _chatter_relaxed_buf := PackedByteArray()
+var _chatter_pair_timer: float = 12.0
+var _rust_batch_timer: float = 0.0
+var _blob_shadow_mm: MultiMeshInstance3D = null
+var _blob_shadow_timer: float = 0.0
+var _cull_nodes: Array[Node3D] = []
+var _cull_positions: PackedVector3Array = PackedVector3Array()
+var _cull_max_dists: PackedFloat32Array = PackedFloat32Array()
 var _indoor_loot_spots: Array[Vector3] = []
 var _active_extractions: Dictionary = {}
 var _raid_rng := RandomNumberGenerator.new()
@@ -136,6 +158,7 @@ func _ready() -> void:
 	_build_outdoor_containers()
 	_build_extractions_and_spawn_player()
 	_build_25_npcs()
+	_init_rust_perf_core()
 
 	if map_overlay and player:
 		map_overlay.setup(player, _active_extractions)
@@ -147,6 +170,7 @@ func _ready() -> void:
 	# Free mesh-extraction cache references cleanly after building all MultiMeshes
 	_glb_cache.clear()
 	if SabronisAudio:
+		SabronisAudio.stop_lobby_bgm(1.0)
 		SabronisAudio.play_ambient("amb_novigrad_wind_loop", -14.0, "amb_novigrad_forest_loop", -21.0)
 	var s_mgr := get_node_or_null("/root/SabronisSettings")
 	if s_mgr:
@@ -1034,18 +1058,13 @@ func _batch_cover_group(mm_name: String, col_name: String, entries: Array, cast_
 				pole_bs.size = Vector3(0.34, 6.0, 0.34)
 				shape_cache[g] = [{"shape": pole_bs, "center": Vector3(0.0, 3.0, 0.0)}]
 			else:
-				# Accurate mesh trimesh collider for ALL vehicles, outdoor props, and indoor props
-				# so bullets cleanly pass through hoods, windows, shelves, gaps, and railings
-				var info_tm: Dictionary = _get_glb_info(g, true)
-				var tm_list: Array = []
-				for tm in (info_tm["trimeshes"] as Array):
-					tm_list.append({"shape": tm["shape"], "xform": tm["local_xform"]})
-				if tm_list.is_empty():
-					var ab_fb: AABB = info_tm["aabb"]
-					var bs_fb := BoxShape3D.new()
-					bs_fb.size = Vector3(maxf(0.35, ab_fb.size.x), maxf(0.45, ab_fb.size.y), maxf(0.35, ab_fb.size.z))
-					tm_list.append({"shape": bs_fb, "center": ab_fb.get_center()})
-				shape_cache[g] = tm_list
+				# V19 Mobile Jolt Physics Optimization: use fast primitive AABB BoxShape3D for props & vehicles
+				# (eliminates ~700,000 ConcavePolygonShape3D collision triangles while keeping TRIMESH_ARCH for doorways/windows)
+				var info_ab: Dictionary = _get_glb_info(g, false)
+				var ab_fb: AABB = info_ab["aabb"]
+				var bs_fb := BoxShape3D.new()
+				bs_fb.size = Vector3(maxf(0.30, ab_fb.size.x * 0.94), maxf(0.35, ab_fb.size.y * 0.94), maxf(0.30, ab_fb.size.z * 0.94))
+				shape_cache[g] = [{"shape": bs_fb, "center": ab_fb.get_center()}]
 
 		for scfg in (shape_cache[g] as Array):
 			if scfg.has("xform"):
@@ -1072,7 +1091,11 @@ func _build_26_buildings_and_loot() -> void:
 	var arch_chunks: Dictionary = {}
 	var guardrail_chunks: Dictionary = {}
 	var solid_box_cache: Dictionary = {}
+	var solid_occ_cache: Dictionary = {}
 	var multi_box_cache: Dictionary = {}
+	var occluders_root := Node3D.new()
+	occluders_root.name = "OccludersRoot"
+	$BuildingsRoot.add_child(occluders_root)
 
 	var plinths_xforms: Array = []
 	var plinth_chunks: Dictionary = {}
@@ -1154,8 +1177,20 @@ func _build_26_buildings_and_loot() -> void:
 					var bs := BoxShape3D.new()
 					bs.size = spec[0]
 					solid_box_cache[g] = {"shape": bs, "offset": spec[1]}
+					var sz_v: Vector3 = spec[0]
+					if maxf(sz_v.x, sz_v.z) >= 2.6 and sz_v.y >= 2.2:
+						var bocc := BoxOccluder3D.new()
+						bocc.size = Vector3(maxf(0.15, sz_v.x - 0.14), maxf(0.5, sz_v.y - 0.14), maxf(0.15, sz_v.z - 0.14))
+						solid_occ_cache[g] = {"occ": bocc, "offset": spec[1]}
 				var sdata: Dictionary = solid_box_cache[g]
-				_add_chunked_collider(arch_chunks, m_xf.origin, sdata["shape"], m_xf * Transform3D(Basis.IDENTITY, sdata["offset"] as Vector3))
+				var wall_xf: Transform3D = m_xf * Transform3D(Basis.IDENTITY, sdata["offset"] as Vector3)
+				_add_chunked_collider(arch_chunks, m_xf.origin, sdata["shape"], wall_xf)
+				if solid_occ_cache.has(g):
+					var odata: Dictionary = solid_occ_cache[g]
+					var oi := OccluderInstance3D.new()
+					oi.occluder = odata["occ"]
+					oi.transform = wall_xf
+					occluders_root.add_child(oi)
 			elif MULTI_BOX_ARCH.has(g):
 				if not multi_box_cache.has(g):
 					var box_specs: Array = []
@@ -1575,9 +1610,11 @@ func _build_25_npcs() -> void:
 		npc.combat_active = true
 		npc.start_patrolling = true
 		npc.lazy_ragdoll = true
-		npc.far_cull_distance = 68.0
+		npc.far_cull_distance = 100.0
 		npc.show_status_label = false
 		npc.bot_tier = SabronisNPCAgent.BotTier.SCAV
+		# V23: ~30% of Scavs spawn as armored Elite Veterans (harder & tankier, not all bots)
+		npc.is_elite = (idx % 3 == 0)
 		npc.faction = "scav"
 		npc.position = Vector3(nx, ny, nz)
 		npc.rotation_degrees = Vector3(0.0, _raid_rng.randf_range(0.0, 360.0), 0.0)
@@ -1622,3 +1659,235 @@ func _build_25_npcs() -> void:
 		if pmc.has_method("set_loot_waypoints") and not _indoor_loot_spots.is_empty():
 			pmc.set_loot_waypoints(_indoor_loot_spots)
 		_spawned_npcs.append(pmc)
+
+
+func _register_cull_node(node: Node3D, max_dist: float) -> void:
+	if not is_instance_valid(node):
+		return
+	var pos: Vector3 = node.global_position
+	if node is GeometryInstance3D:
+		var aabb: AABB = (node as GeometryInstance3D).get_aabb()
+		if aabb.size.length_squared() > 0.01:
+			pos = node.global_transform * aabb.get_center()
+	_cull_nodes.append(node)
+	_cull_positions.append(pos)
+	_cull_max_dists.append(max_dist)
+
+
+func _init_rust_perf_core() -> void:
+	if ClassDB.class_exists(&"SabronisPerfCore"):
+		_perf_core = ClassDB.instantiate(&"SabronisPerfCore")
+	_cull_nodes.clear()
+	_cull_positions.clear()
+	_cull_max_dists.clear()
+	for n in get_tree().get_nodes_in_group("sabronis_loose_loot"):
+		if n is Node3D:
+			_register_cull_node(n as Node3D, 26.0)
+	for n in get_tree().get_nodes_in_group("sabronis_doors"):
+		if n is Node3D:
+			_register_cull_node(n as Node3D, 65.0)
+	for n in get_tree().get_nodes_in_group("sabronis_loot_container"):
+		if n is Node3D:
+			_register_cull_node(n as Node3D, 45.0)
+	var ext_root := get_node_or_null("ExtractionZones")
+	if ext_root:
+		for ez in ext_root.get_children():
+			if ez is Node3D:
+				_register_cull_node(ez as Node3D, 120.0)
+	_setup_contact_blob_shadows()
+	var env_batches := get_node_or_null("EnvironmentBatches")
+	if env_batches:
+		for ch in env_batches.get_children():
+			if ch is MultiMeshInstance3D:
+				var mmi := ch as MultiMeshInstance3D
+				if mmi.visibility_range_end > 0.0 and mmi.visibility_range_end <= 150.0:
+					_register_cull_node(mmi, clampf(mmi.visibility_range_end + 12.0, 55.0, 155.0))
+
+
+func _process(delta: float) -> void:
+	_blob_shadow_timer += delta
+	if _blob_shadow_timer >= 0.066:
+		_blob_shadow_timer = 0.0
+		_update_contact_blob_shadows()
+	if _perf_core == null:
+		return
+	_rust_batch_timer += delta
+	if _rust_batch_timer < 0.15:
+		return
+	_rust_batch_timer = 0.0
+
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var cam_pos: Vector3 = cam.global_position
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z
+
+	# 1. Batch Distance + Frustum Culling via Rust SabronisPerfCore (Zero-Copy)
+	if not _cull_nodes.is_empty():
+		var vis_bytes: PackedByteArray = _perf_core.call(
+			"evaluate_visibility_batch", cam_pos, cam_fwd, _cull_positions, _cull_max_dists, 0.20
+		)
+		var cnt: int = mini(_cull_nodes.size(), vis_bytes.size())
+		for i in range(cnt):
+			var node := _cull_nodes[i]
+			if is_instance_valid(node):
+				var want_vis: bool = (vis_bytes[i] > 0)
+				if node.visible != want_vis:
+					node.visible = want_vis
+
+	# 2. Batch AI Perception, Steering & Bot LOD via Rust SabronisPerfCore (Zero-Alloc Buffers)
+	var n_bots: int = _spawned_npcs.size()
+	if n_bots > 0:
+		if _ai_pos_buf.size() != n_bots:
+			_ai_pos_buf.resize(n_bots)
+			_ai_fwd_buf.resize(n_bots)
+			_ai_fac_buf.resize(n_bots)
+			_ai_hp_buf.resize(n_bots)
+			_ai_alive_buf.resize(n_bots)
+			_ai_whisker_buf.resize(n_bots * 5)
+			_hunt_tgt_buf.resize(n_bots)
+			_hunt_lkp_buf.resize(n_bots)
+			_hunt_mem_buf.resize(n_bots)
+			_hunt_wn_buf.resize(n_bots)
+			_hunt_stuck_buf.resize(n_bots)
+			_hunt_sweep_buf.resize(n_bots)
+			_chatter_relaxed_buf.resize(n_bots)
+		for i in range(n_bots):
+			var npc := _spawned_npcs[i]
+			if is_instance_valid(npc):
+				_ai_pos_buf[i] = npc.global_position
+				_ai_fwd_buf[i] = -npc.global_transform.basis.z
+				_ai_fac_buf[i] = 1 if npc.bot_tier == SabronisNPCAgent.BotTier.PMC else 0
+				_ai_hp_buf[i] = clampf(npc.hp / maxf(1.0, npc.max_hp), 0.0, 1.0)
+				_ai_alive_buf[i] = 1 if (npc.state != SabronisNPCAgent.AIState.DISABLED and npc.hp > 0.0) else 0
+				var wd: PackedFloat32Array = npc.get_cached_whisker_dists() if npc.has_method("get_cached_whisker_dists") else PackedFloat32Array()
+				var base_w: int = i * 5
+				for w in range(5):
+					_ai_whisker_buf[base_w + w] = wd[w] if w < wd.size() else 1.30
+				_hunt_tgt_buf[i] = npc._current_move_target if npc._current_move_target != Vector3.ZERO else npc.global_position
+				_hunt_lkp_buf[i] = npc._lkp if npc._lkp != Vector3.ZERO else npc._investigate_pos
+				_hunt_mem_buf[i] = npc._memory_timer
+				_hunt_wn_buf[i] = npc._last_wall_normal
+				_hunt_stuck_buf[i] = npc._stuck_strike_count
+				_hunt_sweep_buf[i] = npc._search_sweep_idx
+				_chatter_relaxed_buf[i] = 1 if (npc.hp > 0.0 and npc.state in [SabronisNPCAgent.AIState.IDLE, SabronisNPCAgent.AIState.PATROL]) else 0
+			else:
+				_ai_alive_buf[i] = 0
+				var base_w: int = i * 5
+				for w in range(5):
+					_ai_whisker_buf[base_w + w] = 1.30
+		var ai_res: Dictionary = _perf_core.call(
+			"step_ai_batch", _ai_pos_buf, _ai_fwd_buf, _ai_fac_buf, _ai_hp_buf, _ai_alive_buf, _ai_whisker_buf, cam_pos, 10.0, _ai_gunshots_buf
+		)
+		var lod_bytes: PackedByteArray = _perf_core.call(
+			"evaluate_bot_lod_batch", cam_pos, _ai_pos_buf, _ai_alive_buf, 160.0
+		)
+		var t_idx: PackedInt32Array = ai_res.get("target_indices", PackedInt32Array())
+		var s_dirs: PackedVector3Array = ai_res.get("steer_dirs", PackedVector3Array())
+		var r_states: PackedInt32Array = ai_res.get("recommended_states", PackedInt32Array())
+		var out_n: int = mini(n_bots, mini(t_idx.size(), mini(s_dirs.size(), r_states.size())))
+		for i in range(out_n):
+			var npc := _spawned_npcs[i]
+			if is_instance_valid(npc) and npc.has_method("apply_rust_batch_hint"):
+				var ti: int = t_idx[i]
+				var hinted_node: Node3D = null
+				if ti >= 0 and ti < n_bots and is_instance_valid(_spawned_npcs[ti]):
+					hinted_node = _spawned_npcs[ti]
+				var lt: int = lod_bytes[i] if i < lod_bytes.size() else 3
+				npc.apply_rust_batch_hint(ti, s_dirs[i], r_states[i], lt, hinted_node)
+		var hunt_res: Dictionary = _perf_core.call(
+			"compute_tactical_hunt_and_nav_batch",
+			_ai_pos_buf, _ai_fwd_buf, _hunt_tgt_buf, _hunt_lkp_buf, _hunt_mem_buf,
+			_ai_whisker_buf, _hunt_wn_buf, _hunt_stuck_buf, _ai_fac_buf, _hunt_sweep_buf
+		)
+		var h_steers: PackedVector3Array = hunt_res.get("steer_dirs", PackedVector3Array())
+		var h_sweeps: PackedVector3Array = hunt_res.get("search_points", PackedVector3Array())
+		var h_keep: PackedByteArray = hunt_res.get("should_keep_hunting", PackedByteArray())
+		var h_n: int = mini(n_bots, mini(h_steers.size(), mini(h_sweeps.size(), h_keep.size())))
+		for i in range(h_n):
+			var npc := _spawned_npcs[i]
+			if is_instance_valid(npc) and npc.has_method("apply_rust_hunt_nav_hint"):
+				npc.apply_rust_hunt_nav_hint(h_steers[i], h_sweeps[i], h_keep[i] > 0)
+		# 3. Rust-Accelerated Spatial 2-Way Scav Chatter Pair Scheduler (every 14-18s, cooldown 20s)
+		_chatter_pair_timer -= 0.15
+		if _chatter_pair_timer <= 0.0 and SabronisAudio and SabronisAudio.has_method("pick_chat_pair"):
+			_chatter_pair_timer = randf_range(14.0, 20.0)
+			var pair_idx: PackedInt32Array = _perf_core.call(
+				"find_chatter_pair_batch", _ai_pos_buf, _ai_fac_buf, _chatter_relaxed_buf, cam_pos, 0, 12.0, 35.0
+			)
+			if pair_idx.size() >= 2 and pair_idx[0] >= 0 and pair_idx[1] >= 0:
+				var bot_a := _spawned_npcs[pair_idx[0]]
+				var bot_b := _spawned_npcs[pair_idx[1]]
+				if is_instance_valid(bot_a) and is_instance_valid(bot_b) and bot_a.has_method("start_chatter_pair"):
+					var pair_data: Dictionary = SabronisAudio.pick_chat_pair()
+					if not pair_data.is_empty():
+						bot_a.start_chatter_pair(pair_data, bot_b)
+
+
+func _setup_contact_blob_shadows() -> void:
+	if _blob_shadow_mm and is_instance_valid(_blob_shadow_mm):
+		return
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var dx: float = (float(x) - 31.5) / 31.5
+			var dy: float = (float(y) - 31.5) / 31.5
+			var r: float = sqrt(dx * dx + dy * dy)
+			var a: float = clampf(1.0 - smoothstep(0.18, 0.98, r), 0.0, 1.0) * 0.48
+			img.set_pixel(x, y, Color(0.02, 0.03, 0.04, a))
+	var tex := ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_texture = tex
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.25, 1.25)
+	qm.orientation = PlaneMesh.FACE_Y
+	qm.material = mat
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = qm
+	mm.instance_count = 40
+	mm.visible_instance_count = 0
+
+	_blob_shadow_mm = MultiMeshInstance3D.new()
+	_blob_shadow_mm.name = "ContactBlobShadowsMM"
+	_blob_shadow_mm.multimesh = mm
+	_blob_shadow_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_blob_shadow_mm.visibility_range_end = 52.0
+	add_child(_blob_shadow_mm)
+
+
+func _update_contact_blob_shadows() -> void:
+	if not _blob_shadow_mm or not is_instance_valid(_blob_shadow_mm):
+		return
+	var s_mgr := get_node_or_null("/root/SabronisSettings")
+	var want_blob: bool = true
+	if s_mgr:
+		want_blob = bool(s_mgr.get("contact_shadows_enabled")) and not bool(s_mgr.get("shadows_enabled"))
+	if not want_blob:
+		if _blob_shadow_mm.visible:
+			_blob_shadow_mm.visible = false
+		return
+	if not _blob_shadow_mm.visible:
+		_blob_shadow_mm.visible = true
+	var mm: MultiMesh = _blob_shadow_mm.multimesh
+	if not mm:
+		return
+	var idx: int = 0
+	var max_n: int = mm.instance_count
+	for npc in get_tree().get_nodes_in_group("npc_agents"):
+		if idx >= max_n:
+			break
+		if npc is Node3D and is_instance_valid(npc):
+			var n3 := npc as Node3D
+			var mh: Node3D = n3.get("model_holder") as Node3D
+			if mh and mh.visible:
+				var p: Vector3 = n3.global_position
+				mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(p.x, p.y + 0.035, p.z)))
+				idx += 1
+	mm.visible_instance_count = idx

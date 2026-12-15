@@ -17,6 +17,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 config/name="PROJECT SABRONIS"
 config/version="0.2.0-beta"
 run/main_scene="res://scenes/base_hideout.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.055, 0.086, 0.118, 1)
 boot_splash/image="res://assets/branding/splash_screen_1920x1080.png"
@@ -27,6 +28,7 @@ config/icon="res://icon.png"
 [autoload]
 
 WeaponCatalog="*res://scripts/systems/weapon_catalog.gd"
+MCPRuntimeProbe="*res://addons/godot_mcp/mcp_runtime_probe.gd"
 ItemCatalog="*res://scripts/inventory/item_catalog.gd"
 InventoryManager="*res://scripts/inventory/inventory_manager.gd"
 SaveManager="*res://scripts/systems/save_manager.gd"
@@ -48,6 +50,7 @@ window/handheld/orientation=4
 
 [editor_plugins]
 
+enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
 
 [input]
 
@@ -282,10 +285,23 @@ sabronis_inventory={
 
 [physics]
 
+common/physics_ticks_per_second=40
+common/max_physics_steps_per_frame=3
+common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
+
+[input_devices]
+
+buffering/agile_event_flushing=true
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=false
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/positional_shadow/atlas_size=1024
+mesh_lod/lod_change/threshold_pixels=4.0
+anti_aliasing/quality/msaa_3d=0
+occlusion_culling/use_occlusion_culling=true

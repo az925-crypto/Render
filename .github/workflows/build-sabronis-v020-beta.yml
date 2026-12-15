@@ -1,20 +1,15 @@
-name: Build PROJECT SABRONIS v0.2.0-beta Android APK (arm64-v8a)
+name: Build PROJECT SABRONIS v0.2.6 Android APK (slim arm64-v8a)
 
 on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: "Release version name (e.g. sabronis-v0.2.0-beta)"
+        description: "Release version name (e.g. v0.2.6)"
         required: false
-        default: "sabronis-v0.2.0-beta"
+        default: "v0.2.6"
   push:
-    branches:
-      - main
-    paths:
-      - "sabronis-v020-beta/**"
-      - ".github/workflows/build-sabronis-v020-beta.yml"
     tags:
-      - "sabronis-v*"
+      - "v*"
 
 permissions:
   contents: write
@@ -23,7 +18,7 @@ env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE: "stable"
   PROJECT_DIR: "sabronis-v020-beta"
-  APK_NAME: "PROJECT_SABRONIS_v0.2.0-beta_arm64.apk"
+  APK_NAME: "PROJECT_SABRONIS_v0.2.6_arm64.apk"
 
 defaults:
   run:
@@ -38,7 +33,7 @@ jobs:
         with:
           lfs: true
 
-      - name: Setup Java 17 (for Android signing & apksigner)
+      - name: Setup Java 17 (for apksigner / keytool)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
@@ -62,12 +57,27 @@ jobs:
           curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -o /tmp/godot.zip -d ~/.cache/godot-ci
           chmod +x ~/.cache/godot-ci/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64
-
           curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
           unzip -o /tmp/templates.tpz -d /tmp/templates_raw
           cp -r /tmp/templates_raw/templates/android* ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/
           cp /tmp/templates_raw/templates/version.txt ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/ || true
           rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/templates_raw
+
+      - name: Build Rust GDExtension (sabronis_core arm64-v8a)
+        if: hashFiles('rust/sabronis_core/Cargo.toml') != ''
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-linux-android
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}"
+          cd rust/sabronis_core
+          cargo ndk -t arm64-v8a -p 24 build --release
+          mkdir -p ../../addons/sabronis_core/bin/android
+          cp -f target/aarch64-linux-android/release/libsabronis_core.so ../../addons/sabronis_core/bin/android/libsabronis_core.arm64.so
+          "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded ../../addons/sabronis_core/bin/android/libsabronis_core.arm64.so || true
+          ls -lh ../../addons/sabronis_core/bin/android/libsabronis_core.arm64.so
 
       - name: Strip Dev-Only MCP Plugin from CI Build (Zero Runtime Errors)
         run: |
@@ -86,22 +96,21 @@ jobs:
           mkdir -p /tmp/signing
           if [ -n "${KEYSTORE_B64:-}" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/signing/release.keystore
-            R_USER="${KEY_ALIAS}"
-            R_PASS="${KEYSTORE_PASS}"
+            R_USER="${KEY_ALIAS:-sabronis}"
+            R_PASS="${KEY_PASS:-${KEYSTORE_PASS}}"
             echo "SIGN_MODE=release" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v \
               -keystore /tmp/signing/release.keystore \
-              -storepass sabronisbeta123 \
-              -keypass sabronisbeta123 \
-              -alias sabronis \
-              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass sabronisbeta123 -keypass sabronisbeta123 \
+              -alias sabronis -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=PROJECT SABRONIS, OU=Beta, O=Sabronis, L=Palembang, C=ID"
             R_USER="sabronis"
             R_PASS="sabronisbeta123"
             echo "SIGN_MODE=beta-ephemeral" >> "$GITHUB_ENV"
           fi
-
+          echo "KEY_ALIAS=$R_USER" >> "$GITHUB_ENV"
+          echo "KEY_PASS=$R_PASS" >> "$GITHUB_ENV"
           printf '\nkeystore/release="/tmp/signing/release.keystore"\nkeystore/release_user="%s"\nkeystore/release_password="%s"\n' "$R_USER" "$R_PASS" >> export_presets.cfg
 
       - name: Import Assets (ETC2/ASTC VRAM Compression) & Export Slim APK
@@ -113,20 +122,37 @@ jobs:
           "$GODOT_BIN" --headless --path . --export-release "Android" "build/${APK_NAME}"
           ls -lh "build/${APK_NAME}"
 
+      - name: zipalign + release sign (arm64-v8a)
+        run: |
+          set -euo pipefail
+          SDK_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS="$(find "$SDK_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "build/${APK_NAME}" "build/aligned.apk"
+          mv "build/aligned.apk" "build/${APK_NAME}"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks /tmp/signing/release.keystore \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "pass:${KEY_PASS}" \
+            --key-pass "pass:${KEY_PASS}" \
+            "build/${APK_NAME}"
+          "$BUILD_TOOLS/apksigner" verify --verbose "build/${APK_NAME}"
+          ls -lh "build/${APK_NAME}"
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PROJECT_SABRONIS_v0.2.0-beta_arm64
+          name: PROJECT_SABRONIS_v0.2.6_arm64
           path: ${{ env.PROJECT_DIR }}/build/${{ env.APK_NAME }}
           retention-days: 14
 
-      - name: Publish GitHub Release (on tag push sabronis-v*)
-        if: startsWith(github.ref, 'refs/tags/sabronis-v')
+      - name: Publish GitHub Release (on tag push v*)
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.PROJECT_DIR }}/build/${{ env.APK_NAME }}
-          name: "PROJECT SABRONIS ${{ github.ref_name }} (Android arm64-v8a)"
+          name: "PROJECT SABRONIS v0.2.6 (Android arm64-v8a)"
           body: |
-            Open Beta Android Release APK (`arm64-v8a`, slimmed with ETC2/ASTC VRAM texture compression & MCP dev plugin stripped).
+            Slim Release APK `v0.2.6` — arm64-v8a only, ETC2/ASTC VRAM compression, Rust core stripped, MCP dev plugin excluded.
+            V23 audio (hitmarker/headshot), selective AI, restored GLBs.
             Signing mode: `${{ env.SIGN_MODE }}`.
-          prerelease: true
+          prerelease: false

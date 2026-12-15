@@ -207,7 +207,7 @@ func _apply_arena_style() -> void:
 		_preview_vp.own_world_3d = true
 		_preview_vp.transparent_bg = false
 		_preview_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-		_preview_vp.msaa_3d = Viewport.MSAA_2X
+		_preview_vp.msaa_3d = Viewport.MSAA_DISABLED
 		_preview_vp_container.add_child(_preview_vp)
 
 		_setup_studio_world(_preview_vp)

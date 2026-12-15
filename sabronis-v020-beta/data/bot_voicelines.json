@@ -1,0 +1,381 @@
+{
+  "version": "0.2.6-full42",
+  "max_hearing_distance_m": {
+    "shout": 42.0,
+    "chatter": 22.0
+  },
+  "cooldowns_sec": {
+    "spot": 8.0,
+    "alert": 7.0,
+    "search": 10.0,
+    "combat": 6.0,
+    "taunt": 12.0,
+    "flank": 9.0,
+    "heal": 10.0,
+    "reload": 6.0,
+    "kill": 5.0,
+    "chatter_pair": 20.0
+  },
+  "voices": {
+    "scav": {
+      "spot": [
+        {
+          "id": "scav_spot_01",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_01.ogg",
+          "subtitle": "Ada orang! Ada orang di depan!",
+          "duration_sec": 1.65,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_spot_02",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_02.ogg",
+          "subtitle": "Woi, musuh! Tembak dia!",
+          "duration_sec": 2.34,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_spot_03",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_03.ogg",
+          "subtitle": "Hei, siapa tuh?! Sikat!",
+          "duration_sec": 1.71,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_spot_04",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_04.ogg",
+          "subtitle": "Woi ada penyusup! Habisi!",
+          "duration_sec": 3.11,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_spot_05",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_05.ogg",
+          "subtitle": "Di sana! Gua liat dia ngumpet!",
+          "duration_sec": 1.95,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_spot_06",
+          "path": "res://assets/audio/voicelines/scav/scav_spot_06.ogg",
+          "subtitle": "PMC! Ada PMC masuk area!",
+          "duration_sec": 2.79,
+          "audible_range_m": 42.0
+        }
+      ],
+      "alert": [
+        {
+          "id": "scav_alert_01",
+          "path": "res://assets/audio/voicelines/scav/scav_alert_01.ogg",
+          "subtitle": "Eh, suara apaan tuh?",
+          "duration_sec": 1.62,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_alert_02",
+          "path": "res://assets/audio/voicelines/scav/scav_alert_02.ogg",
+          "subtitle": "Tunggu dulu, kayaknya ada yang jalan di sana.",
+          "duration_sec": 2.56,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_alert_03",
+          "path": "res://assets/audio/voicelines/scav/scav_alert_03.ogg",
+          "subtitle": "Siapa di situ?! Keluar lu!",
+          "duration_sec": 1.93,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_alert_04",
+          "path": "res://assets/audio/voicelines/scav/scav_alert_04.ogg",
+          "subtitle": "Gua denger ada yang lari barusan, cek!",
+          "duration_sec": 2.13,
+          "audible_range_m": 42.0
+        }
+      ],
+      "search": [
+        {
+          "id": "scav_search_01",
+          "path": "res://assets/audio/voicelines/scav/scav_search_01.ogg",
+          "subtitle": "Ke mana tuh orang? Jangan sampai ilang!",
+          "duration_sec": 2.82,
+          "audible_range_m": 42.0
+        }
+      ],
+      "combat": [
+        {
+          "id": "scav_combat_01",
+          "path": "res://assets/audio/voicelines/scav/scav_combat_01.ogg",
+          "subtitle": "Aduh kena gua! Cover woi!",
+          "duration_sec": 2.62,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_combat_02",
+          "path": "res://assets/audio/voicelines/scav/scav_combat_02.ogg",
+          "subtitle": "Tembak terus! Jangan kasih napas!",
+          "duration_sec": 2.51,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_combat_04",
+          "path": "res://assets/audio/voicelines/scav/scav_combat_04.ogg",
+          "subtitle": "Mundur bentar, gua kena di tangan!",
+          "duration_sec": 3.32,
+          "audible_range_m": 42.0
+        }
+      ],
+      "reload": [
+        {
+          "id": "scav_combat_03",
+          "path": "res://assets/audio/voicelines/scav/scav_combat_03.ogg",
+          "subtitle": "Peluru habis! Gua reload dulu!",
+          "duration_sec": 1.63,
+          "audible_range_m": 42.0
+        }
+      ],
+      "taunt": [
+        {
+          "id": "scav_taunt_01",
+          "path": "res://assets/audio/voicelines/scav/scav_taunt_01.ogg",
+          "subtitle": "Keluar lu pengecut! Ngumpet terus!",
+          "duration_sec": 3.59,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "scav_taunt_02",
+          "path": "res://assets/audio/voicelines/scav/scav_taunt_02.ogg",
+          "subtitle": "Loot lu bakal jadi punya gua bentar lagi!",
+          "duration_sec": 3.45,
+          "audible_range_m": 42.0
+        }
+      ],
+      "kill": [
+        {
+          "id": "scav_kill_01",
+          "path": "res://assets/audio/voicelines/scav/scav_kill_01.ogg",
+          "subtitle": "Mampus! Beres satu!",
+          "duration_sec": 2.2,
+          "audible_range_m": 42.0
+        }
+      ]
+    },
+    "pmc": {
+      "spot": [
+        {
+          "id": "pmc_spot_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_spot_01.ogg",
+          "subtitle": "Kontak! Target terlihat di depan!",
+          "duration_sec": 1.99,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "pmc_spot_02",
+          "path": "res://assets/audio/voicelines/pmc/pmc_spot_02.ogg",
+          "subtitle": "Ada musuh! Buka tembakan!",
+          "duration_sec": 1.76,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "pmc_spot_03",
+          "path": "res://assets/audio/voicelines/pmc/pmc_spot_03.ogg",
+          "subtitle": "Visual positif! Target bersenjata di sektor depan!",
+          "duration_sec": 3.1,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "pmc_spot_04",
+          "path": "res://assets/audio/voicelines/pmc/pmc_spot_04.ogg",
+          "subtitle": "Kontak jarak dekat! Hajar sekarang!",
+          "duration_sec": 1.67,
+          "audible_range_m": 42.0
+        }
+      ],
+      "alert": [
+        {
+          "id": "pmc_alert_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_alert_01.ogg",
+          "subtitle": "Dengar langkah kaki, periksa sektor.",
+          "duration_sec": 2.47,
+          "audible_range_m": 42.0
+        },
+        {
+          "id": "pmc_alert_02",
+          "path": "res://assets/audio/voicelines/pmc/pmc_alert_02.ogg",
+          "subtitle": "Henti, gua denger suara pintu kebuka barusan.",
+          "duration_sec": 3.26,
+          "audible_range_m": 42.0
+        }
+      ],
+      "combat": [
+        {
+          "id": "pmc_combat_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_combat_01.ogg",
+          "subtitle": "Tahan posisi, gua kasih tembakan penekan!",
+          "duration_sec": 2.49,
+          "audible_range_m": 42.0
+        }
+      ],
+      "flank": [
+        {
+          "id": "pmc_flank_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_flank_01.ogg",
+          "subtitle": "Gua gerak flank, tekan posisi dia!",
+          "duration_sec": 2.2,
+          "audible_range_m": 42.0
+        }
+      ],
+      "heal": [
+        {
+          "id": "pmc_heal_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_heal_01.ogg",
+          "subtitle": "Kena tembak! Mundur dulu, gua pakai medkit!",
+          "duration_sec": 3.7,
+          "audible_range_m": 42.0
+        }
+      ],
+      "reload": [
+        {
+          "id": "pmc_reload_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_reload_01.ogg",
+          "subtitle": "Ganti magasin, jaga sudut!",
+          "duration_sec": 1.32,
+          "audible_range_m": 42.0
+        }
+      ],
+      "kill": [
+        {
+          "id": "pmc_kill_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_kill_01.ogg",
+          "subtitle": "Target tumbang, sektor aman sementara.",
+          "duration_sec": 3.04,
+          "audible_range_m": 42.0
+        }
+      ],
+      "taunt": [
+        {
+          "id": "pmc_taunt_01",
+          "path": "res://assets/audio/voicelines/pmc/pmc_taunt_01.ogg",
+          "subtitle": "Lu nggak bakal keluar hidup-hidup dari Novigrad!",
+          "duration_sec": 3.21,
+          "audible_range_m": 42.0
+        }
+      ]
+    }
+  },
+  "chat_pairs": [
+    {
+      "pair_id": "pair_1",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_1a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_1a.ogg",
+        "subtitle": "Sepi banget hari ini, udah muter-muter nggak dapet apa-apa.",
+        "duration_sec": 4.96,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_1b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_1b.ogg",
+        "subtitle": "Sabar aja, biasanya bentar lagi ada PMC nyasar masuk pabrik.",
+        "duration_sec": 5.31,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    },
+    {
+      "pair_id": "pair_2",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_2a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_2a.ogg",
+        "subtitle": "Eh, lu tadi ngecek gudang belakang nggak? Katanya ada barang bagus.",
+        "duration_sec": 4.37,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_2b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_2b.ogg",
+        "subtitle": "Udah kosong bro, paling udah duluan disikat sebelum kita nyampe.",
+        "duration_sec": 4.33,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    },
+    {
+      "pair_id": "pair_3",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_3a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_3a.ogg",
+        "subtitle": "Laper banget gua, pengen cepet balik sebelum gelap.",
+        "duration_sec": 5.23,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_3b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_3b.ogg",
+        "subtitle": "Sama, tapi jaga mata dulu, jangan sampai lengah.",
+        "duration_sec": 4.08,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    },
+    {
+      "pair_id": "pair_4",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_4a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_4a.ogg",
+        "subtitle": "Lu denger suara tembakan dari arah stasiun tadi nggak?",
+        "duration_sec": 2.61,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_4b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_4b.ogg",
+        "subtitle": "Denger lah, paling geng sebelah lagi ribut sama PMC.",
+        "duration_sec": 3.74,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    },
+    {
+      "pair_id": "pair_5",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_5a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_5a.ogg",
+        "subtitle": "Senjata gua udah mulai seret nih, butuh pelumas sama magasin baru.",
+        "duration_sec": 4.07,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_5b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_5b.ogg",
+        "subtitle": "Kalau dapet orang tajir hari ini, ambil aja senjatanya, beres.",
+        "duration_sec": 4.74,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    },
+    {
+      "pair_id": "pair_6",
+      "faction": "scav",
+      "opener": {
+        "id": "scav_chat_6a",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_6a.ogg",
+        "subtitle": "Dingin banget angin sore ini di Novigrad, bikin ngantuk.",
+        "duration_sec": 4.8,
+        "audible_range_m": 22.0
+      },
+      "reply": {
+        "id": "scav_chat_6b",
+        "path": "res://assets/audio/voicelines/scav/scav_chat_6b.ogg",
+        "subtitle": "Jangan tidur lu, kemaren ada yang kecolongan pas lagi bengong.",
+        "duration_sec": 4.46,
+        "audible_range_m": 22.0
+      },
+      "reply_delay_sec": 0.45
+    }
+  ]
+}

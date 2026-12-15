@@ -7,6 +7,7 @@ class_name SabronisInteractProxy
 var target_npc: Node = null
 var pickup_item_id: String = ""
 var pickup_quantity: int = 1
+var pickup_attachments: Dictionary = {}
 var pickup_owner_body: Node = null
 
 
@@ -57,10 +58,13 @@ func _try_equip_empty_weapon_slot(item_id: String) -> bool:
 		var existing: Variant = GameState.equipment.get(sl, {})
 		if not (existing is Dictionary) or (existing as Dictionary).is_empty():
 			var new_uid: String = InventoryManager._next_uid() if InventoryManager.has_method("_next_uid") else ("wpn_%d" % Time.get_ticks_usec())
+			var resolved_atts: Dictionary = pickup_attachments.duplicate(true)
+			if resolved_atts.is_empty() and WeaponCatalog and WeaponCatalog.has_method("get_default_attachments"):
+				resolved_atts = WeaponCatalog.get_default_attachments(item_id)
 			GameState.equipment[sl] = {
 				"uid": new_uid,
 				"item_id": item_id,
-				"attachments": {}
+				"attachments": resolved_atts
 			}
 			if GameState.active_weapon_id.is_empty():
 				GameState.active_weapon_slot = sl
@@ -80,7 +84,10 @@ func interact(player: Node) -> Dictionary:
 		if item and item.item_type == "weapon" and pickup_quantity == 1:
 			equipped_direct = _try_equip_empty_weapon_slot(pickup_item_id)
 		if not equipped_direct:
-			added = InventoryManager.add_loot_to_player(pickup_item_id, pickup_quantity) if InventoryManager else 0
+			var resolved_atts: Dictionary = pickup_attachments.duplicate(true)
+			if resolved_atts.is_empty() and item and item.item_type == "weapon" and WeaponCatalog and WeaponCatalog.has_method("get_default_attachments"):
+				resolved_atts = WeaponCatalog.get_default_attachments(pickup_item_id)
+			added = InventoryManager.add_loot_to_player(pickup_item_id, pickup_quantity, resolved_atts) if InventoryManager else 0
 		if not equipped_direct and added <= 0 and pickup_quantity == 1:
 			equipped_direct = _try_equip_empty_weapon_slot(pickup_item_id)
 		if added >= pickup_quantity or equipped_direct:

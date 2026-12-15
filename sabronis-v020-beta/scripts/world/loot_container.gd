@@ -76,8 +76,10 @@ func _build_container() -> void:
 			var anim: Animation = _anim_player.get_animation("Closed")
 			if anim:
 				anim.loop_mode = Animation.LOOP_NONE
+			_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			_anim_player.play("Closed")
 			_anim_player.advance(0.0)
+			_anim_player.stop()
 			_anim_player.active = false
 		if disable_shadow or mesh_visibility_range > 0.0:
 			SabronisMeshOptimizer.set_render_limits_recursive(_model_node, mesh_visibility_range, disable_shadow)
@@ -134,6 +136,7 @@ func interact(_player: Node) -> Dictionary:
 	if not is_open:
 		is_open = true
 		if _anim_player and _anim_player.has_animation("Open"):
+			_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 			_anim_player.active = true
 			var anim: Animation = _anim_player.get_animation("Open")
 			if anim:
@@ -146,6 +149,8 @@ func interact(_player: Node) -> Dictionary:
 
 func _on_open_anim_finished(_anim_name: StringName) -> void:
 	if _anim_player and is_instance_valid(_anim_player):
+		_anim_player.stop()
+		_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_anim_player.active = false
 
 

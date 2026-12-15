@@ -39,6 +39,7 @@ func _ready() -> void:
 		SabronisMeshOptimizer.sanitize_materials_recursive(stations_root, "base_stations")
 	if SabronisAudio:
 		SabronisAudio.play_ambient("amb_novigrad_wind_loop", -26.0)
+		SabronisAudio.play_lobby_bgm(1.2)
 	var s_mgr := get_node_or_null("/root/SabronisSettings")
 	if s_mgr:
 		s_mgr.call("apply_to_current_scene", self)
@@ -184,6 +185,8 @@ func _build_bunker_seal_and_lighting() -> void:
 		lnode.omni_range = float(cfg["range"])
 		lnode.omni_attenuation = 1.12
 		lnode.shadow_enabled = false
+		# V19 Mobile GLES3 Optimization: keep only 2 primary OmniLight3Ds active to avoid 7x per-pixel PBR shading
+		lnode.visible = (lname in ["CeilingLight_Center", "CeilingLight_Workshop"])
 
 		# Overhead industrial tungsten lamp fixture mounted flush under the ceiling
 		var fpos: Vector3 = cfg["pos"] as Vector3
@@ -202,6 +205,7 @@ func _build_bunker_seal_and_lighting() -> void:
 	south_light.omni_range = 9.5
 	south_light.omni_attenuation = 1.18
 	south_light.shadow_enabled = false
+	south_light.visible = false
 	_add_box_mesh(fixtures_root, "CeilingLight_Garage_Housing", Vector3(1.25, 0.08, 0.22), Vector3(0.0, 3.44, 5.4), mat_rib)
 	_add_box_mesh(fixtures_root, "CeilingLight_Garage_Bulb", Vector3(1.10, 0.04, 0.14), Vector3(0.0, 3.39, 5.4), mat_lamp_glow)
 

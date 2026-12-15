@@ -138,33 +138,33 @@ func _register_weapons() -> void:
 	_add_weapon(
 		"wpn_sbr74m_base", "SBR-74M", "Assault Carbine", "5.45x39mm",
 		"auto", 650.0, 38.0, 4.2, 2.4, 58.0, 100.0, 30, 3.0, full_slots,
-		{"mag": "att_mag_74_30rd", "stock": "att_stock_skeleton_fold", "muzzle": "att_muzzle_flashhider", "optic": "att_optic_reddot_compact"}
+		{"mag": "att_mag_74_30rd", "stock": "att_stock_skeleton_fold", "underbarrel": "att_grip_angled", "muzzle": "att_muzzle_flashhider", "optic": "att_optic_reddot_compact"}
 	)
 	_add_weapon(
 		"wpn_w416_base", "W416", "Assault Rifle", "5.56x45mm",
 		"auto", 800.0, 36.0, 3.8, 2.2, 62.0, 100.0, 30, 3.2, full_slots,
-		{"mag": "att_mag_stanag_30rd", "stock": "att_stock_tactical_carbine", "optic": "att_optic_irons_backup"}
+		{"mag": "att_mag_stanag_30rd", "stock": "att_stock_tactical_carbine", "underbarrel": "att_grip_vertical", "muzzle": "att_muzzle_flashhider", "optic": "att_optic_irons_backup"}
 	)
 	_add_weapon(
 		"wpn_k9_smg_base", "K9 SMG", "Submachine Gun", "9x19mm",
 		"auto", 850.0, 26.0, 2.6, 1.8, 74.0, 85.0, 30, 2.3, full_slots,
-		{"mag": "att_mag_smg_30rd", "stock": "att_stock_wire_smg", "optic": "att_optic_reddot_compact"}
+		{"mag": "att_mag_smg_30rd", "stock": "att_stock_wire_smg", "underbarrel": "att_grip_stubby_cqb", "optic": "att_optic_reddot_compact"}
 	)
 	_add_weapon(
 		"wpn_dmr12_base", "DMR-12", "Marksman Rifle", "7.62x51mm",
 		"semi", 320.0, 68.0, 7.5, 3.5, 42.0, 120.0, 20, 4.2, full_slots,
-		{"mag": "att_mag_dmr_20rd", "stock": "att_stock_heavy_marksman", "optic": "att_optic_acog_4x"}
+		{"mag": "att_mag_dmr_20rd", "stock": "att_stock_heavy_marksman", "underbarrel": "att_grip_angled", "muzzle": "att_muzzle_compensator", "optic": "att_optic_acog_4x"}
 	)
 	_add_weapon(
 		"wpn_v870_shotgun_base", "V870 Tactical", "Pump Shotgun", "12 Gauge",
 		"pump", 75.0, 22.0, 9.0, 4.0, 50.0, 130.0, 6, 3.5, shotgun_slots,
-		{"stock": "att_stock_tactical_carbine", "optic": "att_optic_irons_backup"},
+		{"stock": "att_stock_tactical_carbine", "underbarrel": "att_grip_stubby_cqb", "optic": "att_optic_irons_backup"},
 		8, 3.6
 	)
 	_add_weapon(
 		"wpn_m92_base", "M92 Tactical", "Sidearm", "9x19mm",
 		"semi", 420.0, 28.0, 3.0, 1.5, 82.0, 80.0, 15, 0.95, pistol_slots,
-		{"mag": "att_mag_pistol_15rd"}
+		{"mag": "att_mag_pistol_15rd", "optic": "att_optic_irons_backup"}
 	)
 
 
@@ -211,3 +211,53 @@ func _register_attachments() -> void:
 	# Tactical (2)
 	_add_att("att_tac_laser_peq", "PEQ Laser Module", "tactical", long_guns, 0.0, -0.1, 6.0, 0.0, 0.0, 0.0, 0, 0.18)
 	_add_att("att_tac_flashlight", "Tactical Flashlight", "tactical", long_guns, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0, 0.15)
+
+
+func get_default_attachments(weapon_id: String) -> Dictionary:
+	var w: WeaponBaseData = get_weapon(weapon_id)
+	if not w:
+		return {}
+	return w.default_attachments.duplicate(true)
+
+
+func build_bot_weapon_attachments(weapon_id: String, is_high_tier: bool = false) -> Dictionary:
+	var w: WeaponBaseData = get_weapon(weapon_id)
+	if not w:
+		return {}
+	var atts: Dictionary = w.default_attachments.duplicate(true)
+	# Always guarantee compatible mag, stock, and underbarrel grip so bot weapons are never bare
+	var required_slots: Array[String] = ["mag", "stock", "underbarrel"]
+	for slot in required_slots:
+		if not w.available_slots.has(slot):
+			continue
+		var compat: Array[WeaponAttachmentData] = get_compatible_attachments(weapon_id, slot)
+		if compat.is_empty():
+			continue
+		if slot == "mag":
+			# High-tier bots (PMC / Patrol) have a 45% chance of extended/drum mags
+			if is_high_tier and compat.size() > 1 and randf() < 0.45:
+				atts["mag"] = compat[randi() % compat.size()].id
+			elif not atts.has("mag"):
+				atts["mag"] = compat[0].id
+		else:
+			atts[slot] = compat[randi() % compat.size()].id
+	# Varied optics (all bots get a sight; PMC/Patrol favor holo/ACOG/reddot)
+	if w.available_slots.has("optic"):
+		var optics: Array[WeaponAttachmentData] = get_compatible_attachments(weapon_id, "optic")
+		if not optics.is_empty():
+			if is_high_tier and optics.size() > 1:
+				var hi_idx: int = randi_range(1, mini(optics.size() - 1, 3))
+				atts["optic"] = optics[hi_idx].id
+			else:
+				atts["optic"] = optics[randi() % mini(optics.size(), 3)].id
+	# Varied muzzle (flashhider/comp/suppressor)
+	if w.available_slots.has("muzzle"):
+		var muzzles: Array[WeaponAttachmentData] = get_compatible_attachments(weapon_id, "muzzle")
+		if not muzzles.is_empty() and (is_high_tier or randf() < 0.65):
+			atts["muzzle"] = muzzles[randi() % muzzles.size()].id
+	# Tactical laser/flashlight on high-tier bots
+	if is_high_tier and w.available_slots.has("tactical") and randf() < 0.55:
+		var tacs: Array[WeaponAttachmentData] = get_compatible_attachments(weapon_id, "tactical")
+		if not tacs.is_empty():
+			atts["tactical"] = tacs[randi() % tacs.size()].id
+	return atts

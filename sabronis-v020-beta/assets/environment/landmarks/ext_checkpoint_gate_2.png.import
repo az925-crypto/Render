@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cofp1vji82t70"
-path="res://.godot/imported/ext_checkpoint_gate_2.png-969e0a798786b3f43b895fabc7d7ef5b.ctex"
+path.etc2="res://.godot/imported/ext_checkpoint_gate_2.png-969e0a798786b3f43b895fabc7d7ef5b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0708dc52a2865b8563fb2247cc49178e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/environment/landmarks/ext_checkpoint_gate_2.png"
-dest_files=["res://.godot/imported/ext_checkpoint_gate_2.png-969e0a798786b3f43b895fabc7d7ef5b.ctex"]
+dest_files=["res://.godot/imported/ext_checkpoint_gate_2.png-969e0a798786b3f43b895fabc7d7ef5b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

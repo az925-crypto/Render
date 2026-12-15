@@ -215,6 +215,13 @@ func _refresh_ui() -> void:
 				func(v: float) -> String: return "%d%%" % int(round(v * 100.0)),
 				func(v: float, save_now: bool = true) -> void: s_mgr.call("set_setting", "ambient_volume", v, save_now)
 			)
+			_add_slider_row(
+				"Volume Musik Lobi",
+				"Musik latar Main Menu dan Base Hideout (otomatis berhenti saat Raid)",
+				float(s_mgr.get("lobby_music_volume")), 0.0, 1.0, 0.05,
+				func(v: float) -> String: return "%d%%" % int(round(v * 100.0)),
+				func(v: float, save_now: bool = true) -> void: s_mgr.call("set_setting", "lobby_music_volume", v, save_now)
+			)
 			_add_toggle_row(
 				"Bisukan Semua Suara (Mute)",
 				"Matikan seluruh audio secara instan",
@@ -283,8 +290,8 @@ func _refresh_ui() -> void:
 			_add_quality_row()
 			_add_slider_row(
 				"Resolusi 3D",
-				"Skala render 3D (60% untuk FPS tinggi, 100% ketajaman penuh)",
-				float(s_mgr.get("render_scale")), 0.60, 1.00, 0.05,
+				"Skala render 3D (50% untuk HP kentang, 75% seimbang, 100% penuh)",
+				float(s_mgr.get("render_scale")), 0.50, 1.00, 0.05,
 				func(v: float) -> String: return "%d%%" % int(round(v * 100.0)),
 				func(v: float, save_now: bool = true) -> void: s_mgr.call("set_setting", "render_scale", v, save_now)
 			)
@@ -345,6 +352,39 @@ func _refresh_ui() -> void:
 				"Kilatan tepi merah saat tertembak & detak HP rendah",
 				bool(s_mgr.get("damage_vignette_enabled")), "AKTIF", "MATI",
 				func(b: bool) -> void: s_mgr.call("set_setting", "damage_vignette_enabled", b)
+			)
+			_add_section_header("GRAFIS LANJUTAN (VISUAL & HP KENTANG)")
+			_add_segmented_row(
+				"Mode Warna (Tonemap)",
+				"AgX: kontras sinematik ala film (~0 ms)  |  KLASIK: Reinhardt lembut",
+				str(s_mgr.get("tonemap_style")),
+				[["agx", "AgX"], ["reinhardt", "KLASIK"]],
+				func(val: Variant) -> void: s_mgr.call("set_setting", "tonemap_style", str(val))
+			)
+			_add_toggle_row(
+				"Pantulan Cahaya Tanah (Fake GI)",
+				"Cahaya pantulan halus dari tanah agar bagian bawah objek tidak gelap mati",
+				bool(s_mgr.get("bounce_light_enabled")), "ON", "OFF",
+				func(b: bool) -> void: s_mgr.call("set_setting", "bounce_light_enabled", b)
+			)
+			_add_toggle_row(
+				"Bayangan Kontak Bot (Blob Shadow)",
+				"Bayangan bundar ultra-ringan (1 draw call) di bawah kaki bot saat shadow OFF",
+				bool(s_mgr.get("contact_shadows_enabled")), "ON", "OFF",
+				func(b: bool) -> void: s_mgr.call("set_setting", "contact_shadows_enabled", b)
+			)
+			_add_segmented_row(
+				"Agresivitas Mesh LOD",
+				"Menurunkan poligon objek jauh lebih cepat (6–8 untuk HP kentang)",
+				float(s_mgr.get("mesh_lod_bias")),
+				[[2.0, "DETAIL"], [4.0, "SEDANG"], [6.0, "HEMAT"], [8.0, "ULTRA"]],
+				func(val: Variant) -> void: s_mgr.call("set_setting", "mesh_lod_bias", float(val))
+			)
+			_add_toggle_row(
+				"Mode Layar 720p (Boost HP Kentang)",
+				"Kunci resolusi viewport 720p penuh (hemat GPU drastis di layar 1080p/2K)",
+				bool(s_mgr.get("low_res_viewport")), "720P BOOST", "NATIVE UI",
+				func(b: bool) -> void: s_mgr.call("set_setting", "low_res_viewport", b)
 			)
 
 		"data":
@@ -531,7 +571,7 @@ func _add_quality_row() -> void:
 	card.add_child(hb)
 	var s_mgr := _settings()
 	var cur_q: String = str(s_mgr.get("graphics_quality")) if s_mgr else "medium"
-	var sub_txt: String = "Preset aktif: KUSTOM (diatur manual)" if cur_q == "custom" else "LOW (65% Max FPS)  •  MEDIUM (85% Seimbang)  •  HIGH (100% Visual Terbaik)"
+	var sub_txt: String = "Preset aktif: KUSTOM (diatur manual)" if cur_q == "custom" else "ULTRA LOW (HP Kentang)  •  LOW (65%)  •  MEDIUM (75%)  •  HIGH (95%)"
 	hb.add_child(_add_label_block("Preset Kualitas Grafis", sub_txt))
 
 	var seg := HBoxContainer.new()
@@ -539,12 +579,12 @@ func _add_quality_row() -> void:
 	seg.add_theme_constant_override("separation", 6)
 	hb.add_child(seg)
 
-	var opts := [["low", "LOW"], ["medium", "MEDIUM"], ["high", "HIGH"]]
+	var opts := [["ultra_low", "ULTRA LOW"], ["low", "LOW"], ["medium", "MEDIUM"], ["high", "HIGH"]]
 	for opt in opts:
 		var qid: String = str(opt[0])
 		var qlbl: String = str(opt[1])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(112, 46)
+		btn.custom_minimum_size = Vector2(96, 46)
 		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.focus_mode = Control.FOCUS_NONE
 		if cur_q == qid:

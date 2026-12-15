@@ -159,6 +159,17 @@ const SOUND_RADAR_RADIUS_PX := 124.0
 var _sound_radar_canvas: Control = null
 var _sound_blips: Array[Dictionary] = []
 var _sound_radar_had_blips: bool = false
+var _perf_core: Object = null
+var _radar_pos_buf := PackedVector3Array()
+var _radar_typ_buf := PackedInt32Array()
+var _radar_rad_buf := PackedFloat32Array()
+var _radar_redraw_accum: float = 0.0
+static var GUN_WAVE_PROFILE := PackedFloat32Array([0.22, 0.45, 0.36, 0.78, 0.56, 1.0, 0.56, 0.78, 0.36, 0.45, 0.22])
+static var STEP_WAVE_PROFILE := PackedFloat32Array([0.18, 0.36, 0.58, 0.80, 1.0, 0.80, 0.58, 0.36, 0.18])
+var _bot_subtitle_panel: PanelContainer = null
+var _bot_subtitle_label: Label = null
+var _bot_subtitle_timer: float = 0.0
+var _bot_subtitle_duration: float = 2.5
 
 
 func _ready() -> void:
@@ -172,9 +183,14 @@ func _ready() -> void:
 	_map_overlay = get_node_or_null(map_path) as SabronisTacticalMapOverlay
 
 	_build_arena_hud()
+	if ClassDB.class_exists(&"SabronisPerfCore"):
+		_perf_core = ClassDB.instantiate(&"SabronisPerfCore")
 	_build_sound_radar_hud()
+	_build_bot_subtitle_hud()
 	if SabronisAudio and SabronisAudio.has_signal("sound_radar_event") and not SabronisAudio.sound_radar_event.is_connected(register_sound_blip):
 		SabronisAudio.sound_radar_event.connect(register_sound_blip)
+	if SabronisAudio and SabronisAudio.has_signal("bot_subtitle_emitted") and not SabronisAudio.bot_subtitle_emitted.is_connected(show_bot_subtitle):
+		SabronisAudio.bot_subtitle_emitted.connect(show_bot_subtitle)
 	_hud_input_buttons = [btn_fire, btn_ads, btn_jump, btn_reload, btn_crouch, _btn_prone, btn_sprint, _btn_hud_backpack, _btn_hud_medkit, _btn_hud_map, _btn_lean_left, _btn_lean_right]
 	_cache_extraction_zones()
 
@@ -1573,12 +1589,13 @@ func _process(delta: float) -> void:
 		var p_pos: Vector3 = _player.global_position
 		var c_sz: Vector2 = _compass_canvas.size
 		var yaw_diff: float = absf(fmod(yaw_c - _last_compass_yaw_deg + 540.0, 360.0) - 180.0)
-		if yaw_diff > 0.08 or p_pos.distance_squared_to(_last_compass_pos) > 0.02 or c_sz != _last_compass_size:
+		if yaw_diff > 0.18 or p_pos.distance_squared_to(_last_compass_pos) > 0.04 or c_sz != _last_compass_size:
 			_last_compass_yaw_deg = yaw_c
 			_last_compass_pos = p_pos
 			_last_compass_size = c_sz
 			_compass_canvas.queue_redraw()
 	_update_sound_radar(delta)
+	_update_bot_subtitle(delta)
 
 
 func _update_raid_timer(delta: float) -> void:
@@ -2742,7 +2759,10 @@ func _update_sound_radar(delta: float) -> void:
 			_sound_blips.remove_at(i)
 		else:
 			_sound_blips[i]["ttl"] = rem
-	_sound_radar_canvas.queue_redraw()
+	_radar_redraw_accum += delta
+	if _radar_redraw_accum >= 0.08 or _sound_blips.is_empty():
+		_radar_redraw_accum = 0.0
+		_sound_radar_canvas.queue_redraw()
 
 
 func _on_sound_radar_draw() -> void:
@@ -2787,6 +2807,49 @@ func _on_sound_radar_draw() -> void:
 	var off_left_gun: bool = false
 	var off_right_alpha: float = 0.0
 	var off_right_gun: bool = false
+
+	# Rust GDExtension fast-path for batch radar angle/priority aggregation (fallback to GDScript below)
+	if _perf_core != null:
+		var n_b: int = _sound_blips.size()
+		if _radar_pos_buf.size() != n_b:
+			_radar_pos_buf.resize(n_b)
+			_radar_typ_buf.resize(n_b)
+			_radar_rad_buf.resize(n_b)
+		for i in range(n_b):
+			var b_i: Dictionary = _sound_blips[i]
+			_radar_pos_buf[i] = b_i["world_pos"] as Vector3
+			_radar_typ_buf[i] = 1 if str(b_i["kind"]) == "gunshot" else 0
+			_radar_rad_buf[i] = float(b_i.get("range", 95.0))
+		var cam_yaw: float = atan2(-cam_fwd.x, -cam_fwd.z)
+		var packed_r: PackedFloat32Array = _perf_core.call("compute_radar_blips", cam_origin, cam_yaw, _radar_pos_buf, _radar_typ_buf, _radar_rad_buf, SOUND_RADAR_MAX_BLIPS)
+		var idx_r: int = 0
+		while idx_r + 2 < packed_r.size():
+			var rel_deg: float = rad_to_deg(packed_r[idx_r])
+			var inten_r: float = packed_r[idx_r + 1]
+			var is_gun_r: bool = (packed_r[idx_r + 2] >= 0.5)
+			idx_r += 3
+			var alpha_r: float = clampf(0.48 + 0.52 * inten_r, 0.0, 0.98)
+			var sc_r: float = lerpf(0.76, 1.18, inten_r)
+			if rel_deg < -half_fov_deg:
+				if is_gun_r and not off_left_gun:
+					off_left_gun = true
+					off_left_alpha = alpha_r
+				elif is_gun_r == off_left_gun:
+					off_left_alpha = maxf(off_left_alpha, alpha_r)
+			elif rel_deg > half_fov_deg:
+				if is_gun_r and not off_right_gun:
+					off_right_gun = true
+					off_right_alpha = alpha_r
+				elif is_gun_r == off_right_gun:
+					off_right_alpha = maxf(off_right_alpha, alpha_r)
+			else:
+				var bx_r: float = clampf(center_x + rel_deg * px_per_deg, track_left + 16.0, track_right - 16.0)
+				_draw_soundprint_waveform(bx_r, center_y, is_gun_r, alpha_r, sc_r, float(Time.get_ticks_msec()) * 0.001)
+		if off_left_alpha > 0.04:
+			_draw_side_arrow(12.0, center_y, -1.0, Color(1.0, 0.16, 0.16, off_left_alpha) if off_left_gun else Color(0.97, 0.98, 1.0, off_left_alpha))
+		if off_right_alpha > 0.04:
+			_draw_side_arrow(sz.x - 12.0, center_y, 1.0, Color(1.0, 0.16, 0.16, off_right_alpha) if off_right_gun else Color(0.97, 0.98, 1.0, off_right_alpha))
+		return
 
 	for b in _sound_blips:
 		var wpos: Vector3 = b["world_pos"] as Vector3
@@ -2835,7 +2898,7 @@ func _on_sound_radar_draw() -> void:
 func _draw_soundprint_waveform(cx: float, cy: float, is_gunshot: bool, alpha: float, sc: float, ttl: float) -> void:
 	# Arena Breakout-style symmetrical vertical soundprint bars:
 	# White diamond waveform for footsteps, Red spiky waveform for gunshots
-	var profile: PackedFloat32Array = PackedFloat32Array([0.22, 0.45, 0.36, 0.78, 0.56, 1.0, 0.56, 0.78, 0.36, 0.45, 0.22]) if is_gunshot else PackedFloat32Array([0.18, 0.36, 0.58, 0.80, 1.0, 0.80, 0.58, 0.36, 0.18])
+	var profile: PackedFloat32Array = GUN_WAVE_PROFILE if is_gunshot else STEP_WAVE_PROFILE
 	var bar_count: int = profile.size()
 	var bar_step: float = 3.2 if is_gunshot else 3.0
 	var bar_w: float = 2.0 if is_gunshot else 1.9
@@ -2865,3 +2928,58 @@ func _draw_side_arrow(cx: float, cy: float, dir_sign: float, col: Color) -> void
 	var col2 := Color(col.r, col.g, col.b, col.a * 0.45)
 	_sound_radar_canvas.draw_line(top_p + Vector2(dx, 1.5), tip + Vector2(dx, 0.0), col2, 1.6, true)
 	_sound_radar_canvas.draw_line(bot_p + Vector2(dx, -1.5), tip + Vector2(dx, 0.0), col2, 1.6, true)
+
+
+func _build_bot_subtitle_hud() -> void:
+	if _bot_subtitle_panel != null:
+		return
+	_bot_subtitle_panel = PanelContainer.new()
+	_bot_subtitle_panel.name = "BotSubtitlePanel"
+	_bot_subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bot_subtitle_panel.anchor_left = 0.5
+	_bot_subtitle_panel.anchor_right = 0.5
+	_bot_subtitle_panel.anchor_top = 1.0
+	_bot_subtitle_panel.anchor_bottom = 1.0
+	_bot_subtitle_panel.offset_left = -310.0
+	_bot_subtitle_panel.offset_right = 310.0
+	_bot_subtitle_panel.offset_top = -132.0
+	_bot_subtitle_panel.offset_bottom = -100.0
+	_bot_subtitle_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.08, 0.72)
+	sb.set_corner_radius_all(5)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	_bot_subtitle_panel.add_theme_stylebox_override("panel", sb)
+	_bot_subtitle_label = Label.new()
+	_bot_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bot_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bot_subtitle_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bot_subtitle_label.add_theme_font_size_override("font_size", 14)
+	_bot_subtitle_label.add_theme_color_override("font_color", Color(0.95, 0.94, 0.88, 1.0))
+	_bot_subtitle_panel.add_child(_bot_subtitle_label)
+	add_child(_bot_subtitle_panel)
+
+
+func show_bot_subtitle(speaker_tag: String, text: String, duration_sec: float = 2.5) -> void:
+	if _bot_subtitle_panel == null:
+		_build_bot_subtitle_hud()
+	if _bot_subtitle_label:
+		_bot_subtitle_label.text = "%s \"%s\"" % [speaker_tag, text]
+	_bot_subtitle_duration = maxf(1.5, duration_sec + 0.35)
+	_bot_subtitle_timer = _bot_subtitle_duration
+	if _bot_subtitle_panel:
+		_bot_subtitle_panel.modulate.a = 1.0
+		_bot_subtitle_panel.visible = true
+
+
+func _update_bot_subtitle(delta: float) -> void:
+	if _bot_subtitle_timer <= 0.0 or _bot_subtitle_panel == null:
+		return
+	_bot_subtitle_timer -= delta
+	if _bot_subtitle_timer <= 0.0:
+		_bot_subtitle_panel.visible = false
+	elif _bot_subtitle_timer < 0.45:
+		_bot_subtitle_panel.modulate.a = clampf(_bot_subtitle_timer / 0.45, 0.0, 1.0)

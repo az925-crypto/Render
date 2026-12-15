@@ -164,10 +164,7 @@ func buy_item(item_id: String, qty: int = 1) -> Dictionary:
 	if item.buy_price <= 0:
 		return {"ok": false, "message": "Item ini hanya bisa ditemukan di Raid (tidak dijual)."}
 
-	var tier_info: Dictionary = get_trader_tier_info()
-	var my_tier: int = int(tier_info.get("tier", 1))
-	if item.trader_tier > my_tier:
-		return {"ok": false, "message": "Butuh Trader Tier %d!" % item.trader_tier}
+	# V22: All weapon & equipment tiers unlocked by default (contracts reward Roubles + Red items)
 
 	var total_cost: int = item.buy_price * qty
 	if InventoryManager.money < total_cost:
@@ -237,8 +234,8 @@ func get_contract_state(contract_id: String) -> Dictionary:
 func get_contract_progress(contract_id: String) -> Dictionary:
 	var cfg: Dictionary = DataManager.get_contract(contract_id)
 	var st: Dictionary = get_contract_state(contract_id)
-	var min_rep: int = int(cfg.get("min_reputation", 0))
-	var unlocked: bool = InventoryManager.reputation >= min_rep
+	var min_rep: int = 0
+	var unlocked: bool = true
 	var required: int = maxi(1, int(cfg.get("required_quantity", 1)))
 	var obj_type: String = str(cfg.get("objective_type", "SUPPLY")).to_upper()
 	var status: String = str(st.get("status", "NOT_STARTED"))
@@ -313,9 +310,7 @@ func accept_contract(contract_id: String) -> Dictionary:
 	var cfg: Dictionary = DataManager.get_contract(contract_id)
 	if cfg.is_empty():
 		return {"ok": false, "message": "Kontrak tidak ditemukan."}
-	var min_rep: int = int(cfg.get("min_reputation", 0))
-	if InventoryManager.reputation < min_rep:
-		return {"ok": false, "message": "Butuh %d Reputation!" % min_rep}
+	# V22: All contracts unlocked immediately without reputation gating
 
 	var st: Dictionary = get_contract_state(contract_id)
 	var status: String = str(st.get("status", "NOT_STARTED"))
@@ -342,12 +337,21 @@ func claim_contract(contract_id: String) -> Dictionary:
 	if not bool(prog.get("ready_to_claim", false)):
 		return {"ok": false, "message": "Syarat kontrak belum lengkap (%d/%d)." % [int(prog["current"]), int(prog["required"])]}
 
+	var reward_rub: int = int(cfg.get("reward_currency", 0))
+	var reward_item_id: String = str(cfg.get("reward_item_id", ""))
+	var reward_item_qty: int = maxi(1, int(cfg.get("reward_item_qty", 1)))
+
+	# Pre-check stash space for Red reward item before consuming contract items
+	if not reward_item_id.is_empty():
+		var dims: Vector2i = InventoryManager.get_item_dims(reward_item_id, false)
+		var chk: Dictionary = InventoryManager.find_free_spot(InventoryManager.stash_grid, dims.x, dims.y)
+		if not bool(chk.get("ok", false)):
+			return {"ok": false, "message": "Stash penuh! Kosongkan ruang untuk hadiah item merah."}
+
 	var obj_type: String = str(cfg.get("objective_type", "SUPPLY")).to_upper()
 	if obj_type != "ELIMINATION":
 		_consume_contract_items(cfg)
 
-	var reward_rub: int = int(cfg.get("reward_currency", 0))
-	var reward_rep: int = int(cfg.get("reward_reputation", 0))
 	var st: Dictionary = get_contract_state(contract_id)
 	var new_comp: int = int(st.get("completions", 0)) + 1
 
@@ -357,11 +361,19 @@ func claim_contract(contract_id: String) -> Dictionary:
 		"completions": new_comp
 	}
 	InventoryManager.money += reward_rub
-	InventoryManager.reputation += reward_rep
+	var reward_item_msg: String = ""
+	if not reward_item_id.is_empty():
+		var added_rew: int = InventoryManager.add_item_to_grid(InventoryManager.stash_grid, reward_item_id, reward_item_qty, false)
+		if added_rew <= 0:
+			added_rew = InventoryManager.add_loot_to_player(reward_item_id, reward_item_qty)
+		var rew_it: ItemData = ItemCatalog.get_item(reward_item_id) if ItemCatalog else null
+		var rew_name: String = rew_it.display_name if rew_it else reward_item_id
+		if added_rew > 0:
+			reward_item_msg = " + %dx %s" % [added_rew, rew_name]
 	InventoryManager.economy_changed.emit(InventoryManager.money, InventoryManager.reputation)
 	contracts_changed.emit()
 	SaveManager.save_game()
-	return {"ok": true, "message": "Kontrak Selesai! +%d ₽ | +%d Rep" % [reward_rub, reward_rep]}
+	return {"ok": true, "message": "Kontrak Selesai! +%d ₽%s" % [reward_rub, reward_item_msg]}
 
 
 func _consume_contract_items(cfg: Dictionary) -> void:

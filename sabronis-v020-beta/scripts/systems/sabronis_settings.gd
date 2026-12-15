@@ -9,13 +9,14 @@ signal hud_layout_changed
 
 const SETTINGS_CFG_PATH := "user://settings.cfg"
 const LEGACY_JSON_PATH := "user://sabronis_settings.json"
-const GRAPHICS_SCHEMA_VERSION := 3
+const GRAPHICS_SCHEMA_VERSION := 4
 
 const DEFAULTS := {
 	"graphics_schema_version": GRAPHICS_SCHEMA_VERSION,
 	"master_volume": 1.0,
 	"sfx_volume": 1.0,
 	"ambient_volume": 1.0,
+	"lobby_music_volume": 0.85,
 	"muted": false,
 	"touch_sensitivity": 1.0,
 	"ads_sensitivity_mult": 0.75,
@@ -24,15 +25,20 @@ const DEFAULTS := {
 	"ads_hold_mode": false,
 	"auto_sprint": true,
 	"graphics_quality": "medium",
-	"render_scale": 0.80,
-	"shadow_quality": "low",
-	"shadows_enabled": true,
+	"render_scale": 0.75,
+	"shadow_quality": "off",
+	"shadows_enabled": false,
 	"aa_mode": "off",
 	"bloom_enabled": false,
 	"render_distance": "medium",
 	"fog_enabled": true,
 	"decal_limit": 30,
 	"max_fps": 60,
+	"tonemap_style": "agx",
+	"bounce_light_enabled": true,
+	"contact_shadows_enabled": true,
+	"mesh_lod_bias": 4.0,
+	"low_res_viewport": false,
 	"show_fps": true,
 	"headbob_enabled": true,
 	"damage_vignette_enabled": true,
@@ -42,11 +48,13 @@ const DEFAULTS := {
 # Tactical Novigrad overcast sky & horizon-matched fog palette (cool slate, zero purple/pink)
 const NOVIGRAD_HORIZON_FOG_COLOR := Color(0.490196, 0.541176, 0.580392, 1.0) # #7D8A94
 const NOVIGRAD_AMBIENT_COLOR := Color(0.486275, 0.552941, 0.607843, 1.0)     # #7C8D9B
-const NOVIGRAD_SUN_COLOR := Color(0.901961, 0.925490, 0.941176, 1.0)         # #E6ECF0
+const NOVIGRAD_SUN_COLOR := Color(0.955, 0.918, 0.865, 1.0)                 # Warm tactical daylight
+const NOVIGRAD_BOUNCE_COLOR := Color(0.58, 0.54, 0.48, 1.0)                 # Fake GI ground bounce
 
 var master_volume: float = 1.0
 var sfx_volume: float = 1.0
 var ambient_volume: float = 1.0
+var lobby_music_volume: float = 0.85
 var muted: bool = false
 
 var touch_sensitivity: float = 1.0
@@ -57,15 +65,20 @@ var ads_hold_mode: bool = false
 var auto_sprint: bool = true
 
 var graphics_quality: String = "medium" # "low" | "medium" | "high" | "custom"
-var render_scale: float = 0.80
-var shadow_quality: String = "low" # "off" | "low" | "high"
-var shadows_enabled: bool = true
+var render_scale: float = 0.75
+var shadow_quality: String = "off" # "off" | "low" | "high"
+var shadows_enabled: bool = false
 var aa_mode: String = "off" # "off" | "fxaa" | "msaa2x"
 var bloom_enabled: bool = false
 var render_distance: String = "medium" # "near" | "medium" | "far"
 var fog_enabled: bool = true
 var decal_limit: int = 30
 var max_fps: int = 60
+var tonemap_style: String = "agx" # "agx" | "reinhardt"
+var bounce_light_enabled: bool = true
+var contact_shadows_enabled: bool = true
+var mesh_lod_bias: float = 4.0
+var low_res_viewport: bool = false
 
 var show_fps: bool = true
 var headbob_enabled: bool = true
@@ -105,11 +118,11 @@ func load_settings() -> void:
 				_apply_dict(jd)
 
 	if not loaded_from_cfg or schema_v < GRAPHICS_SCHEMA_VERSION:
-		var target_preset: String = graphics_quality if graphics_quality in ["low", "medium", "high"] else "medium"
+		var target_preset: String = graphics_quality if graphics_quality in ["ultra_low", "low", "medium", "high"] else "medium"
 		_set_preset_fields(target_preset)
 		show_fps = true
 		save_settings()
-	elif graphics_quality in ["low", "medium", "high"]:
+	elif graphics_quality in ["ultra_low", "low", "medium", "high"]:
 		_set_preset_fields(graphics_quality)
 
 
@@ -117,6 +130,7 @@ func _apply_dict(d: Dictionary) -> void:
 	master_volume = clampf(float(d.get("master_volume", master_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(d.get("sfx_volume", sfx_volume)), 0.0, 1.0)
 	ambient_volume = clampf(float(d.get("ambient_volume", ambient_volume)), 0.0, 1.0)
+	lobby_music_volume = clampf(float(d.get("lobby_music_volume", lobby_music_volume)), 0.0, 1.0)
 	muted = bool(d.get("muted", muted))
 
 	touch_sensitivity = clampf(float(d.get("touch_sensitivity", touch_sensitivity)), 0.35, 2.5)
@@ -129,8 +143,8 @@ func _apply_dict(d: Dictionary) -> void:
 	var q: String = str(d.get("graphics_quality", graphics_quality)).to_lower()
 	if q == "ultra":
 		q = "high"
-	graphics_quality = q if q in ["low", "medium", "high", "custom"] else "medium"
-	render_scale = clampf(float(d.get("render_scale", render_scale)), 0.60, 1.0)
+	graphics_quality = q if q in ["ultra_low", "low", "medium", "high", "custom"] else "medium"
+	render_scale = clampf(float(d.get("render_scale", render_scale)), 0.50, 1.0)
 	if d.has("shadow_quality"):
 		var sq: String = str(d.get("shadow_quality", shadow_quality)).to_lower()
 		shadow_quality = sq if sq in ["off", "low", "high"] else "low"
@@ -149,6 +163,12 @@ func _apply_dict(d: Dictionary) -> void:
 	decal_limit = clampi(int(d.get("decal_limit", decal_limit)), 10, 60)
 	var fps_val: int = int(d.get("max_fps", max_fps))
 	max_fps = fps_val if fps_val in [30, 60, 0] else 60
+	var tm: String = str(d.get("tonemap_style", tonemap_style)).to_lower()
+	tonemap_style = tm if tm in ["agx", "reinhardt"] else "agx"
+	bounce_light_enabled = bool(d.get("bounce_light_enabled", bounce_light_enabled))
+	contact_shadows_enabled = bool(d.get("contact_shadows_enabled", contact_shadows_enabled))
+	mesh_lod_bias = clampf(float(d.get("mesh_lod_bias", mesh_lod_bias)), 1.0, 10.0)
+	low_res_viewport = bool(d.get("low_res_viewport", low_res_viewport))
 
 	show_fps = bool(d.get("show_fps", show_fps))
 	headbob_enabled = bool(d.get("headbob_enabled", headbob_enabled))
@@ -165,6 +185,7 @@ func to_dict() -> Dictionary:
 		"master_volume": master_volume,
 		"sfx_volume": sfx_volume,
 		"ambient_volume": ambient_volume,
+		"lobby_music_volume": lobby_music_volume,
 		"muted": muted,
 		"touch_sensitivity": touch_sensitivity,
 		"ads_sensitivity_mult": ads_sensitivity_mult,
@@ -182,6 +203,11 @@ func to_dict() -> Dictionary:
 		"fog_enabled": fog_enabled,
 		"decal_limit": decal_limit,
 		"max_fps": max_fps,
+		"tonemap_style": tonemap_style,
+		"bounce_light_enabled": bounce_light_enabled,
+		"contact_shadows_enabled": contact_shadows_enabled,
+		"mesh_lod_bias": mesh_lod_bias,
+		"low_res_viewport": low_res_viewport,
 		"show_fps": show_fps,
 		"headbob_enabled": headbob_enabled,
 		"damage_vignette_enabled": damage_vignette_enabled,
@@ -196,6 +222,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "ambient_volume", ambient_volume)
+	cfg.set_value("audio", "lobby_music_volume", lobby_music_volume)
 	cfg.set_value("audio", "muted", muted)
 
 	cfg.set_value("controls", "touch_sensitivity", touch_sensitivity)
@@ -215,6 +242,11 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "fog_enabled", fog_enabled)
 	cfg.set_value("graphics", "decal_limit", decal_limit)
 	cfg.set_value("graphics", "max_fps", max_fps)
+	cfg.set_value("graphics", "tonemap_style", tonemap_style)
+	cfg.set_value("graphics", "bounce_light_enabled", bounce_light_enabled)
+	cfg.set_value("graphics", "contact_shadows_enabled", contact_shadows_enabled)
+	cfg.set_value("graphics", "mesh_lod_bias", mesh_lod_bias)
+	cfg.set_value("graphics", "low_res_viewport", low_res_viewport)
 	cfg.set_value("graphics", "show_fps", show_fps)
 	cfg.set_value("graphics", "headbob_enabled", headbob_enabled)
 	cfg.set_value("graphics", "damage_vignette_enabled", damage_vignette_enabled)
@@ -235,7 +267,7 @@ func set_setting(key: String, value: Variant, save_now: bool = true) -> void:
 		d["shadows_enabled"] = (str(value).to_lower() != "off")
 	elif key == "shadows_enabled":
 		d["shadow_quality"] = "low" if bool(value) else "off"
-	if key in ["render_scale", "shadow_quality", "shadows_enabled", "aa_mode", "bloom_enabled", "render_distance", "fog_enabled", "decal_limit"]:
+	if key in ["render_scale", "shadow_quality", "shadows_enabled", "aa_mode", "bloom_enabled", "render_distance", "fog_enabled", "decal_limit", "tonemap_style", "bounce_light_enabled", "contact_shadows_enabled", "mesh_lod_bias", "low_res_viewport"]:
 		d["graphics_quality"] = "custom"
 	_apply_dict(d)
 	apply_all()
@@ -245,6 +277,21 @@ func set_setting(key: String, value: Variant, save_now: bool = true) -> void:
 
 func _set_preset_fields(preset: String) -> void:
 	match preset.to_lower():
+		"ultra_low", "potato":
+			graphics_quality = "ultra_low"
+			render_scale = 0.55
+			shadow_quality = "off"
+			shadows_enabled = false
+			aa_mode = "off"
+			bloom_enabled = false
+			render_distance = "near"
+			fog_enabled = true
+			decal_limit = 10
+			tonemap_style = "agx"
+			bounce_light_enabled = false
+			contact_shadows_enabled = false
+			mesh_lod_bias = 8.0
+			low_res_viewport = true
 		"low":
 			graphics_quality = "low"
 			render_scale = 0.65
@@ -255,9 +302,14 @@ func _set_preset_fields(preset: String) -> void:
 			render_distance = "near"
 			fog_enabled = true
 			decal_limit = 15
+			tonemap_style = "agx"
+			bounce_light_enabled = false
+			contact_shadows_enabled = true
+			mesh_lod_bias = 6.0
+			low_res_viewport = false
 		"high", "ultra":
 			graphics_quality = "high"
-			render_scale = 1.00
+			render_scale = 0.95
 			shadow_quality = "high"
 			shadows_enabled = true
 			aa_mode = "msaa2x"
@@ -265,16 +317,26 @@ func _set_preset_fields(preset: String) -> void:
 			render_distance = "far"
 			fog_enabled = true
 			decal_limit = 50
+			tonemap_style = "agx"
+			bounce_light_enabled = true
+			contact_shadows_enabled = false
+			mesh_lod_bias = 2.0
+			low_res_viewport = false
 		_:
 			graphics_quality = "medium"
-			render_scale = 0.80
-			shadow_quality = "low"
-			shadows_enabled = true
+			render_scale = 0.75
+			shadow_quality = "off"
+			shadows_enabled = false
 			aa_mode = "off"
 			bloom_enabled = false
 			render_distance = "medium"
 			fog_enabled = true
 			decal_limit = 30
+			tonemap_style = "agx"
+			bounce_light_enabled = true
+			contact_shadows_enabled = true
+			mesh_lod_bias = 4.0
+			low_res_viewport = false
 
 
 func apply_graphics_preset(preset: String) -> void:
@@ -321,7 +383,7 @@ func _apply_audio() -> void:
 		if master_volume > 0.005:
 			AudioServer.set_bus_volume_db(master_idx, linear_to_db(master_volume))
 	if SabronisAudio and SabronisAudio.has_method("apply_volume_settings"):
-		SabronisAudio.call("apply_volume_settings", sfx_volume, ambient_volume)
+		SabronisAudio.call("apply_volume_settings", sfx_volume, ambient_volume, lobby_music_volume)
 
 
 func _set_directional_shadow_atlas(target_size: int) -> void:
@@ -338,6 +400,10 @@ func _apply_graphics(scene_override: Node = null) -> void:
 	if vp:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		vp.scaling_3d_scale = render_scale
+		vp.mesh_lod_threshold = mesh_lod_bias
+		var root_win := get_tree().root
+		if root_win:
+			root_win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if low_res_viewport else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		match aa_mode:
 			"fxaa":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -387,21 +453,23 @@ func _apply_graphics(scene_override: Node = null) -> void:
 			env.glow_intensity = 0.20
 			env.glow_bloom = 0.03
 			env.glow_hdr_threshold = 1.30
+		var target_tm: Environment.ToneMapper = Environment.TONE_MAPPER_AGX if tonemap_style == "agx" else Environment.TONE_MAPPER_REINHARDT
 		if cs.name == "NovigradMap":
-			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 			env.ambient_light_color = NOVIGRAD_AMBIENT_COLOR
-			env.ambient_light_energy = 0.90
-			env.ambient_light_sky_contribution = 0.0
-			env.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
-			env.tonemap_exposure = 1.0
-			env.tonemap_white = 2.6
+			env.ambient_light_energy = 0.58
+			env.ambient_light_sky_contribution = 0.72
+			env.tonemap_mode = target_tm
+			env.tonemap_exposure = 1.05 if tonemap_style == "agx" else 1.0
+			env.tonemap_white = 3.2 if tonemap_style == "agx" else 2.6
 			env.adjustment_enabled = false
 			env.fog_enabled = fog_enabled
 			env.fog_mode = Environment.FOG_MODE_DEPTH
 			env.fog_light_color = NOVIGRAD_HORIZON_FOG_COLOR
 			env.fog_light_energy = 1.0
-			env.fog_sun_scatter = 0.0
-			env.fog_sky_affect = 0.15
+			env.fog_aerial_perspective = 0.65
+			env.fog_sun_scatter = 0.18
+			env.fog_sky_affect = 0.10
 			env.fog_depth_curve = 1.15
 			match render_distance:
 				"near":
@@ -420,9 +488,9 @@ func _apply_graphics(scene_override: Node = null) -> void:
 			env.fog_depth_end = target_far - 5.0
 		elif cs.name == "BaseHideout":
 			env.fog_enabled = false
-			env.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
-			env.tonemap_exposure = 1.0
-			env.tonemap_white = 2.8
+			env.tonemap_mode = target_tm
+			env.tonemap_exposure = 1.04 if tonemap_style == "agx" else 1.0
+			env.tonemap_white = 3.0 if tonemap_style == "agx" else 2.8
 			env.adjustment_enabled = false
 
 	if cs.name == "BaseHideout":
@@ -436,10 +504,22 @@ func _apply_graphics(scene_override: Node = null) -> void:
 		var stray_fill := cs.find_child("FillLight", true, false) as DirectionalLight3D
 		if stray_fill:
 			stray_fill.queue_free()
+		if cs.name == "NovigradMap":
+			var bounce := cs.get_node_or_null("GroundBounceLight") as DirectionalLight3D
+			if bounce == null:
+				bounce = DirectionalLight3D.new()
+				bounce.name = "GroundBounceLight"
+				bounce.rotation_degrees = Vector3(52.0, -142.0, 0.0)
+				bounce.light_color = NOVIGRAD_BOUNCE_COLOR
+				bounce.light_energy = 0.22
+				bounce.light_specular = 0.0
+				bounce.shadow_enabled = false
+				cs.add_child(bounce)
+			bounce.visible = bounce_light_enabled
 		if sun:
 			if cs.name == "NovigradMap":
 				sun.light_color = NOVIGRAD_SUN_COLOR
-				sun.light_energy = 1.12
+				sun.light_energy = 1.32
 			if not shadows_enabled or shadow_quality == "off":
 				sun.shadow_enabled = false
 			elif shadow_quality == "low":

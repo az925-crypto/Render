@@ -172,6 +172,7 @@ const PALM_IN_HAND_L := Vector3(0.020, -0.082, -0.020)
 
 @export var archetype: String = "npc_security"
 @export var bot_tier: BotTier = BotTier.SCAV
+@export var is_elite: bool = false
 @export var faction: String = "scav"
 @export var squad_id: int = -1
 @export var pmc_accent_color: Color = Color(0.22, 0.72, 0.95)
@@ -207,6 +208,7 @@ var _weapon_visual: Node3D
 var _weapon_underbarrel_local: Vector3 = Vector3(0.0, 0.02, -0.28)
 var _dropped_weapon_body: RigidBody3D = null
 var _dropped_weapon_proxy: SabronisInteractProxy = null
+var _weapon_attachments: Dictionary = {}
 var _dropped_weapon_aabb_center: Vector3 = Vector3.ZERO
 var _muzzle_light: OmniLight3D
 var _muzzle_timer: float = 0.0
@@ -269,6 +271,15 @@ var _stuck_strike_count: int = 0
 var _door_check_timer: float = 0.0
 var _bot_step_timer: float = 0.25
 var _whisker_query := PhysicsRayQueryParameters3D.new()
+var _los_query := PhysicsRayQueryParameters3D.new()
+var _whisker_cache_dir: Vector3 = Vector3.ZERO
+var _whisker_cache_pos: Vector3 = Vector3.ZERO
+var _whisker_cache_result: Vector3 = Vector3.ZERO
+var _whisker_cache_until: float = 0.0
+const WHISKER_INTERVAL: float = 0.18
+var _nav_snap_last_in: Vector3 = Vector3(1e6, 0.0, 1e6)
+var _nav_snap_last_out: Vector3 = Vector3.ZERO
+var _nav_snap_last_map: RID = RID()
 var _loot_waypoints: Array[Vector3] = []
 var _loot_wp_idx: int = 0
 var _looting_duration: float = 3.0
@@ -289,6 +300,7 @@ const PMC_FAKE_LOOT_POOL := [
 ]
 var _detection_meter: float = 0.0
 var _reaction_delay_timer: float = 0.0
+var _counter_snipe_timer: float = 0.0
 var _lkp: Vector3 = Vector3.ZERO
 var _aim_lock_timer: float = 0.0
 var _target_exposed_time: float = 0.0
@@ -305,6 +317,7 @@ var _loot_glance_timer: float = 1.6
 var _injected_pmc_loot: Array = []
 var _max_leash_radius: float = 42.0
 var _sim_lod_timer: float = 0.0
+var _anim_lod_accum: float = 0.0
 
 # Procedural flinch
 var _flinch_bone_idx: int = -1
@@ -340,6 +353,7 @@ func _ready() -> void:
 
 	_spawn_origin = global_position
 	_stuck_last_pos = global_position
+	_setup_voice_player()
 	_config = (ARCHETYPE_CONFIGS.get(archetype, ARCHETYPE_CONFIGS["npc_security"]) as Dictionary).duplicate(true)
 	if DataManager and DataManager.npc_archetypes.has(archetype):
 		var jcfg: Variant = DataManager.npc_archetypes.get(archetype, {})
@@ -367,6 +381,7 @@ func _ready() -> void:
 					_config["weapon_id"] = str(pool[randi() % pool.size()])
 	if archetype == "npc_pmc" or bot_tier == BotTier.PMC:
 		bot_tier = BotTier.PMC
+		is_elite = true
 		faction = "pmc"
 		_heals_remaining = 2
 	elif archetype in ["npc_civilian", "npc_trader"]:
@@ -379,6 +394,19 @@ func _ready() -> void:
 		_heals_remaining = 0
 
 	display_name = custom_display_name if not custom_display_name.is_empty() else str(_config["display_name"])
+	if bot_tier == BotTier.PMC:
+		_config["max_hp"] = maxf(float(_config.get("max_hp", 230.0)), 230.0)
+		_config["armor_chest"] = minf(float(_config.get("armor_chest", 0.55)), 0.55)
+		_config["armor_head"] = 0.52
+		_config["sight_range"] = maxf(float(_config.get("sight_range", 60.0)), 60.0)
+	elif is_elite:
+		_config["max_hp"] = maxf(float(_config.get("max_hp", 130.0)) * 1.50, 195.0)
+		_config["armor_chest"] = minf(float(_config.get("armor_chest", 0.68)), 0.62)
+		_config["armor_head"] = 0.62
+		_config["sight_range"] = maxf(float(_config.get("sight_range", 48.0)), 52.0)
+		_heals_remaining = maxi(_heals_remaining, 1)
+	else:
+		_config["armor_head"] = 0.90
 	max_hp = float(_config["max_hp"])
 	hp = max_hp
 
@@ -588,7 +616,10 @@ func _attach_weapon_to_socket() -> void:
 	if not parent_socket:
 		return
 
-	var proxy_data: Dictionary = SabronisMeshOptimizer.build_static_weapon_proxy_data(w_id)
+	var is_hi_kit: bool = (is_elite or bot_tier == BotTier.PMC or archetype in ["npc_patrol", "npc_pmc"])
+	if _weapon_attachments.is_empty() and WeaponCatalog and WeaponCatalog.has_method("build_bot_weapon_attachments"):
+		_weapon_attachments = WeaponCatalog.build_bot_weapon_attachments(w_id, is_hi_kit)
+	var proxy_data: Dictionary = SabronisMeshOptimizer.build_static_weapon_proxy_data(w_id, _weapon_attachments)
 	var proxy_mesh: ArrayMesh = proxy_data.get("mesh", null) as ArrayMesh
 	if not proxy_mesh:
 		return
@@ -853,6 +884,8 @@ func interact(_player: Node) -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	if _chatter_reply_timer > 0.0:
+		_tick_chatter_reply(delta)
 	if _muzzle_timer > 0.0:
 		_muzzle_timer -= delta
 		if _muzzle_timer <= 0.0 and is_instance_valid(_muzzle_light):
@@ -884,8 +917,11 @@ func _process(delta: float) -> void:
 				status_label.visible = false
 			if is_instance_valid(_dropped_weapon_body) and _dropped_weapon_body.visible:
 				_dropped_weapon_body.visible = false
-			if _anim_player and _anim_player.active:
-				_anim_player.active = false
+			if _anim_player:
+				if _anim_player.active:
+					_anim_player.active = false
+				if _anim_player.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+					_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			return
 		else:
 			if not model_holder.visible:
@@ -894,8 +930,26 @@ func _process(delta: float) -> void:
 				_dropped_weapon_body.visible = true
 			if status_label:
 				status_label.visible = show_status_label and d_far <= 24.0 and state != AIState.DISABLED
-			if state != AIState.DISABLED and _anim_player and not _anim_player.active:
-				_anim_player.active = true
+			if state != AIState.DISABLED and _anim_player:
+				if d_far <= 26.0 and _rust_batch_lod_tier >= 3:
+					if _anim_player.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+						_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+					if not _anim_player.active:
+						_anim_player.active = true
+				elif d_far <= 55.0 and _rust_batch_lod_tier >= 2:
+					if _anim_player.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+						_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+					if not _anim_player.active:
+						_anim_player.active = true
+					_anim_lod_accum += delta
+					if _anim_lod_accum >= 0.066:
+						_anim_player.advance(_anim_lod_accum)
+						_anim_lod_accum = 0.0
+				else:
+					if _anim_player.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+						_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+					if _anim_player.active:
+						_anim_player.active = false
 	elif status_label:
 		status_label.visible = show_status_label and d_far <= 24.0 and state != AIState.DISABLED
 
@@ -1135,6 +1189,8 @@ func _physics_process(delta: float) -> void:
 		_tactical_rush_timer = maxf(0.0, _tactical_rush_timer - delta)
 	if _reaction_delay_timer > 0.0:
 		_reaction_delay_timer = maxf(0.0, _reaction_delay_timer - delta)
+	if _counter_snipe_timer > 0.0:
+		_counter_snipe_timer = maxf(0.0, _counter_snipe_timer - delta)
 
 	# PMC Stamina Management (alternates natural sprint & walk like a human player)
 	if bot_tier == BotTier.PMC:
@@ -1182,9 +1238,15 @@ func _physics_process(delta: float) -> void:
 				_aim_lock_timer = 0.0
 			_update_detection_meter(_combat_target, delta)
 		_lkp = t_pos
+		_memory_timer = 30.0 if bot_tier == BotTier.PMC else 20.0
+		_search_sweeps_left = 3 if bot_tier == BotTier.PMC else 2
+		_search_pause_timer = 0.0
 		_target_exposed_time += delta
 	else:
-		_detection_meter = maxf(0.0, _detection_meter - delta * 0.45)
+		if _memory_timer > 0.0:
+			_memory_timer = maxf(0.0, _memory_timer - delta)
+		var decay_rate: float = 0.14 if _memory_timer > 0.0 else 0.45
+		_detection_meter = maxf(0.0, _detection_meter - delta * decay_rate)
 		_target_exposed_time = maxf(0.0, _target_exposed_time - delta * 1.2)
 
 	var can_see_target: bool = has_los_target and (_detection_meter >= 1.0 or state == AIState.ENGAGED)
@@ -1262,19 +1324,40 @@ func _physics_process(delta: float) -> void:
 		AIState.INVESTIGATE:
 			if combat_active and is_hostile and can_see_target:
 				_start_engaged_with_reaction()
-			elif bot_tier == BotTier.SCAV and global_position.distance_to(_spawn_origin) > _max_leash_radius:
-				# Militan Leashing: return to HomeAnchor POI instead of abandoning zone
+			elif bot_tier == BotTier.SCAV and global_position.distance_to(_spawn_origin) > _max_leash_radius and _memory_timer <= 0.0:
 				_enter_state(AIState.PATROL if not _patrol_points.is_empty() else AIState.IDLE)
+			elif _search_pause_timer > 0.0:
+				# Scanning left/right at LKP or sweep point before moving to next sweep
+				_search_pause_timer -= delta
+				velocity.x = lerpf(velocity.x, 0.0, delta * 9.0)
+				velocity.z = lerpf(velocity.z, 0.0, delta * 9.0)
+				rotation.y += sin(float(Time.get_ticks_msec()) * 0.004) * delta * 2.2
+				_play_anim("Aim_Shoot", false)
+				if _search_pause_timer <= 0.0:
+					if _memory_timer > 0.0 and _search_sweeps_left > 0:
+						_search_sweeps_left -= 1
+						_search_sweep_idx = (_search_sweep_idx + 1) % 4
+						var next_sw: Vector3 = _pick_tactical_sweep_point()
+						_investigate_pos = next_sw
+						_state_timer = 0.0
+					else:
+						_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
 			else:
-				var rush_mode: bool = (bot_tier == BotTier.PMC and (_tactical_rush_timer > 0.0 or _pmc_sprinting))
-				var inv_spd: float = float(_config["run_speed"]) * 0.92 if rush_mode else float(_config["walk_speed"])
+				var rush_mode: bool = (bot_tier == BotTier.PMC and (_tactical_rush_timer > 0.0 or _pmc_sprinting or _memory_timer > 12.0))
+				var inv_spd: float = float(_config["run_speed"]) * 0.92 if rush_mode else float(_config["walk_speed"]) * 1.15
 				_move_toward_point(_investigate_pos, inv_spd, delta, "Run" if rush_mode else "Walk")
 				_state_timer += delta
-				if Vector2(_investigate_pos.x - global_position.x, _investigate_pos.z - global_position.z).length() < 1.3 or _state_timer > 6.5:
-					_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
+				var dist_inv: float = Vector2(_investigate_pos.x - global_position.x, _investigate_pos.z - global_position.z).length()
+				if dist_inv < 1.6 or _state_timer > 8.5:
+					if _memory_timer > 0.0 and _search_sweeps_left > 0:
+						_search_pause_timer = randf_range(1.0, 1.6)
+					else:
+						_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
 
 		AIState.ENGAGED:
 			if not combat_active or not is_instance_valid(_combat_target) or not _is_target_alive(_combat_target):
+				if is_instance_valid(_combat_target) and not _is_target_alive(_combat_target):
+					speak_voice("kill")
 				_combat_target = null
 				_stalemate_timer = 0.0
 				_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
@@ -1303,6 +1386,7 @@ func _physics_process(delta: float) -> void:
 				velocity.z = lerpf(velocity.z, 0.0, delta * 8.0)
 				_play_anim("Aim_Shoot", false)
 				_stalemate_timer += delta
+				_engaged_los_lost_time += delta
 				if _stalemate_timer >= 2.2 or _tactical_rush_timer > 0.0:
 					_stalemate_timer = 0.0
 					_enter_state(AIState.INVESTIGATE)
@@ -1360,6 +1444,10 @@ func _physics_process(delta: float) -> void:
 
 	if state == AIState.IDLE and is_on_floor() and Vector2(velocity.x, velocity.z).length() < 0.02:
 		velocity = Vector3.ZERO
+	elif dist_p > 42.0 and state in [AIState.IDLE, AIState.PATROL, AIState.LOOTING]:
+		# V19 Mobile Physics LOD: far non-combat bots step cleanly along navmesh without Jolt move_and_slide()
+		global_position += Vector3(velocity.x, 0.0, velocity.z) * delta
+		_last_wall_normal = Vector3.ZERO
 	else:
 		if is_on_floor():
 			_try_step_up(delta)
@@ -1368,6 +1456,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y = 0.0
 		move_and_slide()
+		if is_on_wall():
+			var wn: Vector3 = get_wall_normal()
+			wn.y = 0.0
+			_last_wall_normal = wn.normalized() if wn.length_squared() > 0.01 else Vector3.ZERO
+		else:
+			_last_wall_normal = Vector3.ZERO
 
 
 func _try_step_up(delta: float) -> void:
@@ -1433,10 +1527,15 @@ func _process_combat(delta: float) -> void:
 	var dist: float = global_position.distance_to(target.global_position)
 	var ideal_dist: float = 15.0 if bot_tier == BotTier.PMC else (7.0 if archetype == "npc_hostile" else 13.0)
 
+	_engaged_los_lost_time = 0.0
+	if _stalemate_timer >= (7.0 if bot_tier == BotTier.PMC else 6.0):
+		speak_voice("taunt")
 	_strafe_timer -= delta
 	if _strafe_timer <= 0.0:
 		_strafe_timer = randf_range(0.9, 1.9) if bot_tier == BotTier.PMC else randf_range(1.2, 2.5)
 		_strafe_dir = -_strafe_dir
+		if bot_tier == BotTier.PMC:
+			speak_voice("flank")
 
 	var move_vec := Vector3.ZERO
 	var to_target := (target.global_position - global_position)
@@ -1453,7 +1552,7 @@ func _process_combat(delta: float) -> void:
 
 	if move_vec.length() > 0.1:
 		var steered_dir: Vector3 = _compute_whisker_steering(move_vec.normalized())
-		var spd: float = float(_config["walk_speed"]) * (1.15 if bot_tier == BotTier.PMC else 1.0)
+		var spd: float = float(_config["walk_speed"]) * (1.24 if bot_tier == BotTier.PMC else (1.16 if is_elite else 1.05))
 		velocity.x = steered_dir.x * spd
 		velocity.z = steered_dir.z * spd
 		_play_anim("Walk", false)
@@ -1467,17 +1566,41 @@ func _process_combat(delta: float) -> void:
 		return
 	_shoot_cooldown -= delta
 	if _shoot_cooldown <= 0.0:
+		var w_id_burst: String = str(_config.get("weapon_id", "wpn_sbr74m_base"))
+		var is_shotgun_w: bool = ("shotgun" in w_id_burst)
+		var is_semi_w: bool = ("dmr" in w_id_burst or "m92" in w_id_burst)
 		if _burst_shots_left <= 0:
-			if bot_tier == BotTier.PMC:
-				_burst_shots_left = randi_range(3, 5)
+			if is_shotgun_w:
+				_burst_shots_left = randi_range(1, 2)
+			elif is_semi_w:
+				_burst_shots_left = randi_range(2, 3)
+			elif bot_tier == BotTier.PMC:
+				_burst_shots_left = randi_range(4, 6)
+			elif is_elite:
+				_burst_shots_left = randi_range(4, 5)
 			else:
-				_burst_shots_left = 1 if archetype == "npc_hostile" else randi_range(2, 4)
+				# V22/V23: All rifle/SMG bots fire crisp tactical bursts
+				_burst_shots_left = randi_range(3, 5)
 		_fire_at_target(target)
+		_mag_shots_fired += 1
 		_burst_shots_left -= 1
-		if _burst_shots_left <= 0:
-			_shoot_cooldown = randf_range(0.65, 1.15) if bot_tier == BotTier.PMC else randf_range(0.9, 1.55)
+		if _burst_shots_left == 2:
+			speak_voice("combat", "pmc_combat_01" if bot_tier == BotTier.PMC else "scav_combat_02")
+		var mag_limit: int = 6 if is_shotgun_w else (14 if is_semi_w else 24)
+		if _mag_shots_fired >= mag_limit:
+			_mag_shots_fired = 0
+			_burst_shots_left = 0
+			_shoot_cooldown = 2.0
+			speak_voice("reload")
+		elif _burst_shots_left <= 0:
+			_shoot_cooldown = randf_range(0.45, 0.80) if bot_tier == BotTier.PMC else (randf_range(0.55, 0.95) if is_elite else randf_range(0.75, 1.20))
 		else:
-			_shoot_cooldown = 0.11 if bot_tier == BotTier.PMC else (0.14 if archetype == "npc_patrol" else 0.18)
+			if is_shotgun_w:
+				_shoot_cooldown = 0.48
+			elif is_semi_w:
+				_shoot_cooldown = 0.16 if (bot_tier == BotTier.PMC or is_elite) else 0.21
+			else:
+				_shoot_cooldown = 0.085 if bot_tier == BotTier.PMC else (0.10 if is_elite else 0.12)
 
 
 func _fire_at_player() -> void:
@@ -1491,7 +1614,7 @@ func _fire_at_target(target: Node3D) -> void:
 		return
 	_recoil_kick = 1.0
 	if is_instance_valid(_muzzle_light):
-		_muzzle_light.visible = true
+		_muzzle_light.visible = (_cached_player_dist <= 35.0)
 		_muzzle_timer = 0.05
 
 	var muzzle_pos: Vector3 = _muzzle_light.global_position if is_instance_valid(_muzzle_light) else (global_position + Vector3(0.0, 1.42, 0.0))
@@ -1510,10 +1633,10 @@ func _fire_at_target(target: Node3D) -> void:
 	var base_dir := (target_pos - eye).normalized()
 	var is_shotgun: bool = ("shotgun" in w_id.to_lower())
 	var pellet_count: int = 6 if is_shotgun else 1
-	# Aim Scaling (Time-to-Zero-In): initial warning shots have wider spread, tightening over exposure
-	var min_spread: float = float(_config.get("spread_deg", 2.4 if bot_tier == BotTier.PMC else (5.2 if archetype == "npc_hostile" else 3.6)))
-	var init_spread: float = min_spread * (1.85 if bot_tier == BotTier.PMC else 2.25)
-	var zero_in_time: float = 1.5 if bot_tier == BotTier.PMC else 2.4
+	# Aim Scaling (Time-to-Zero-In): Elite & PMC lock on fast and punish standing in the open
+	var min_spread: float = 1.6 if bot_tier == BotTier.PMC else (2.0 if is_elite else float(_config.get("spread_deg", 3.2)))
+	var init_spread: float = min_spread * (1.45 if bot_tier == BotTier.PMC else (1.65 if is_elite else 2.0))
+	var zero_in_time: float = 0.85 if bot_tier == BotTier.PMC else (1.10 if is_elite else 1.80)
 	var zero_in_t: float = clampf(_target_exposed_time / zero_in_time, 0.0, 1.0)
 	var scaled_spread_deg: float = lerpf(init_spread, min_spread, zero_in_t)
 
@@ -1531,7 +1654,7 @@ func _fire_at_target(target: Node3D) -> void:
 		SabronisVFX.spawn_muzzle_smoke(muzzle_pos, base_dir, false)
 
 	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var base_dmg: float = (11.5 if bot_tier == BotTier.PMC else (12.0 if archetype == "npc_hostile" else 7.5)) * ai_dmg_mult
+	var base_dmg: float = (17.5 if bot_tier == BotTier.PMC else (15.5 if is_elite else (13.0 if archetype == "npc_hostile" else 11.0))) * ai_dmg_mult
 	var per_pellet_dmg: float = (base_dmg / 2.6) if is_shotgun else base_dmg
 	var exclude_rids: Array[RID] = [get_rid()]
 	for hb in _hitbox_bodies:
@@ -1542,7 +1665,8 @@ func _fire_at_target(target: Node3D) -> void:
 
 	for p_i in range(pellet_count):
 		var dir := (base_dir + Vector3(randf_range(-spread_rad, spread_rad), randf_range(-spread_rad, spread_rad), randf_range(-spread_rad, spread_rad))).normalized()
-		var q := PhysicsRayQueryParameters3D.create(eye, eye + dir * 55.0)
+		var max_fire_range: float = 125.0 if (bot_tier == BotTier.PMC or is_elite) else 95.0
+		var q := PhysicsRayQueryParameters3D.create(eye, eye + dir * max_fire_range)
 		q.collision_mask = 1 | 16 | 32
 		q.exclude = exclude_rids
 		var hit: Dictionary = space_state.intersect_ray(q)
@@ -1632,6 +1756,8 @@ func take_bullet_hit(damage: float, hit_pos: Vector3, hit_dir: Vector3, bone_nam
 
 	if resolved_bone in ["Chest", "Spine"]:
 		dmg_final *= float(_config.get("armor_chest", 1.0))
+	elif resolved_bone == "Head":
+		dmg_final *= float(_config.get("armor_head", 0.90))
 
 	hp = maxf(0.0, hp - dmg_final)
 	_update_status_label()
@@ -1641,13 +1767,15 @@ func take_bullet_hit(damage: float, hit_pos: Vector3, hit_dir: Vector3, bone_nam
 		_stalemate_timer = 0.0
 		_detection_meter = 1.0
 		_reaction_delay_timer = 0.0
+		_counter_snipe_timer = 12.0
+		_strafe_timer = 0.0 # Immediately evade/strafe sideways when taking fire
 		_last_damage_received_time = float(Time.get_ticks_msec()) * 0.001
 		if attacker != null and is_instance_valid(attacker):
 			_last_damage_attacker = attacker
 			_lkp = attacker.global_position
-		if bot_tier == BotTier.SCAV and not _first_hit_staggered and combat_active and bool(_config.get("hostile", false)):
+		if bot_tier == BotTier.SCAV and not is_elite and not _first_hit_staggered and combat_active and bool(_config.get("hostile", false)):
 			_first_hit_staggered = true
-			_shoot_cooldown = maxf(_shoot_cooldown, 0.45)
+			_shoot_cooldown = maxf(_shoot_cooldown, 0.16)
 		var threat_dir: Vector3 = -hit_dir
 		threat_dir.y = 0.0
 		if threat_dir.length() > 0.05:
@@ -1666,6 +1794,11 @@ func take_bullet_hit(damage: float, hit_pos: Vector3, hit_dir: Vector3, bone_nam
 			else:
 				_investigate_pos = hit_pos - hit_dir * 8.0
 			_last_seen_player = true
+			cancel_chatter()
+			if bot_tier == BotTier.SCAV:
+				speak_voice("combat", "scav_combat_04" if hp < max_hp * 0.65 else "scav_combat_01")
+			_memory_timer = 30.0 if bot_tier == BotTier.PMC else 20.0
+			_search_sweeps_left = 3 if bot_tier == BotTier.PMC else 2
 			if state in [AIState.IDLE, AIState.PATROL, AIState.AWARE, AIState.INVESTIGATE, AIState.LOOTING, AIState.HEALING]:
 				_enter_state(AIState.ENGAGED)
 
@@ -1704,6 +1837,7 @@ func _trigger_directional_flinch(bone_name: String, hit_dir: Vector3, caliber_sc
 
 func _trigger_death_ragdoll(hit_bone: String, hit_pos: Vector3, hit_dir: Vector3, caliber_scale: float) -> void:
 	state = AIState.DISABLED
+	stop_voice_immediately()
 	_flinch_weight = 0.0
 	_recoil_kick = 0.0
 	_ragdoll_elapsed = 0.0
@@ -2065,6 +2199,7 @@ func _spawn_lootable_corpse() -> void:
 		wpn_proxy.collision_mask = 0
 		wpn_proxy.pickup_item_id = held_wid
 		wpn_proxy.pickup_quantity = 1
+		wpn_proxy.pickup_attachments = _weapon_attachments.duplicate(true)
 		wpn_proxy.pickup_owner_body = _dropped_weapon_body
 		var wcol := CollisionShape3D.new()
 		var wbox := BoxShape3D.new()
@@ -2111,9 +2246,33 @@ func _spawn_lootable_corpse() -> void:
 
 
 func _enter_state(next_state: AIState) -> void:
+	var prev_state: AIState = state
 	state = next_state
 	_state_timer = 0.0
 	_update_status_label()
+	if next_state not in [AIState.IDLE, AIState.PATROL, AIState.LOOTING]:
+		cancel_chatter()
+	if next_state == AIState.ENGAGED and prev_state != AIState.ENGAGED:
+		_had_engaged_contact = true
+		_engaged_los_lost_time = 0.0
+		var pref_spot: String = ""
+		if bot_tier == BotTier.SCAV and is_instance_valid(_combat_target) and (_combat_target.is_in_group("player") or (_combat_target is SabronisNPCAgent and (_combat_target as SabronisNPCAgent).bot_tier == BotTier.PMC)):
+			pref_spot = "scav_spot_06"
+		elif bot_tier == BotTier.PMC and is_instance_valid(_combat_target) and global_position.distance_to(_combat_target.global_position) < 15.0:
+			pref_spot = "pmc_spot_04"
+		speak_voice("spot", pref_spot)
+	elif next_state == AIState.AWARE and prev_state in [AIState.IDLE, AIState.PATROL, AIState.LOOTING]:
+		speak_voice("alert")
+	elif next_state == AIState.INVESTIGATE:
+		if prev_state == AIState.ENGAGED and bot_tier == BotTier.SCAV and (_engaged_los_lost_time >= 4.5 or _memory_timer > 0.0):
+			speak_voice("search")
+		elif prev_state in [AIState.IDLE, AIState.PATROL, AIState.LOOTING]:
+			speak_voice("alert")
+	elif next_state == AIState.RETREAT:
+		if bot_tier == BotTier.PMC and (_wants_heal or hp < max_hp * 0.40):
+			speak_voice("heal")
+		elif bot_tier == BotTier.SCAV:
+			speak_voice("combat", "scav_combat_04")
 
 
 func _open_nearby_door(max_dist: float = 1.85) -> void:
@@ -2174,9 +2333,23 @@ func _acquire_best_target() -> Node3D:
 	var candidates: Array[Node3D] = []
 	if is_instance_valid(_target_player) and _is_target_alive(_target_player) and is_enemy_of(_target_player):
 		candidates.append(_target_player)
-	for cand in get_tree().get_nodes_in_group("npc_agents"):
-		if cand != self and cand is SabronisNPCAgent and is_enemy_of(cand as Node3D):
-			candidates.append(cand as Node3D)
+	if is_instance_valid(_last_damage_attacker) and (now_s - _last_damage_received_time) < 4.5 and _last_damage_attacker != _target_player and _is_target_alive(_last_damage_attacker) and is_enemy_of(_last_damage_attacker):
+		candidates.append(_last_damage_attacker)
+	if _rust_batch_valid_until > now_s:
+		if is_instance_valid(_rust_batch_hint_target) and _rust_batch_hint_target != self and not candidates.has(_rust_batch_hint_target) and is_enemy_of(_rust_batch_hint_target):
+			candidates.append(_rust_batch_hint_target)
+	else:
+		var extras: Array = []
+		var sight_sq: float = sight_r * sight_r
+		for cand in get_tree().get_nodes_in_group("npc_agents"):
+			if cand != self and cand is SabronisNPCAgent and not candidates.has(cand) and is_enemy_of(cand as Node3D):
+				var d2: float = global_position.distance_squared_to((cand as Node3D).global_position)
+				if d2 <= sight_sq:
+					extras.append([d2, cand as Node3D])
+		extras.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		var lim: int = mini(6, extras.size())
+		for ei in range(lim):
+			candidates.append(extras[ei][1] as Node3D)
 
 	for c in candidates:
 		var d: float = global_position.distance_to(c.global_position)
@@ -2354,10 +2527,12 @@ func _compute_whisker_steering(desired_dir: Vector3) -> Vector3:
 		_whisker_query.to = origin + r_dir * ray_len
 		var hit: Dictionary = space_state.intersect_ray(_whisker_query)
 		if hit.is_empty():
+			_last_whisker_dists[i] = ray_len
 			var weight: float = 1.6 if i == 2 else (1.15 if (i == 1 or i == 3) else 0.75)
 			steer_sum += r_dir * weight
 			open_count += 1
 		else:
+			_last_whisker_dists[i] = origin.distance_to(hit.get("position", origin))
 			if i == 2:
 				blocked_center = true
 			var hnorm: Vector3 = hit.get("normal", -r_dir)
@@ -2403,59 +2578,116 @@ func _tick_bot_footstep_audio(delta: float, is_running: bool) -> void:
 		SabronisAudio.call("play_bot_footstep_3d", global_position, is_running)
 
 
+func _snap_to_navmesh(pt: Vector3) -> Vector3:
+	if nav_agent:
+		var nmap: RID = nav_agent.get_navigation_map()
+		if nmap.is_valid():
+			if NavigationServer3D.map_get_iteration_id(nmap) <= 0:
+				return pt
+			if nmap == _nav_snap_last_map and pt.distance_squared_to(_nav_snap_last_in) < 0.04:
+				return _nav_snap_last_out
+			var snapped: Vector3 = NavigationServer3D.map_get_closest_point(nmap, pt)
+			_nav_snap_last_map = nmap
+			_nav_snap_last_in = pt
+			if snapped != Vector3.ZERO and snapped.distance_squared_to(pt) < 400.0:
+				_nav_snap_last_out = snapped
+				return snapped
+			_nav_snap_last_out = pt
+	return pt
+
+
+func _pick_tactical_sweep_point() -> Vector3:
+	var raw_pt: Vector3 = _rust_search_point
+	if raw_pt == Vector3.ZERO or raw_pt.distance_squared_to(_lkp) > 400.0:
+		var ang: float = float(_search_sweep_idx) * (PI * 0.5) + 0.75
+		var rad: float = 7.0 if bot_tier == BotTier.PMC else 5.5
+		var base_lkp: Vector3 = _lkp if _lkp != Vector3.ZERO else _investigate_pos
+		raw_pt = base_lkp + Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
+	return _snap_to_navmesh(raw_pt)
+
+
 func _move_toward_point(target: Vector3, speed: float, delta: float, anim_name: String) -> void:
+	var nav_target: Vector3 = _snap_to_navmesh(target)
+	_current_move_target = nav_target
 	_door_check_timer -= delta
 	if _door_check_timer <= 0.0:
 		_door_check_timer = 0.22
-		_open_nearby_door(2.1)
+		_open_nearby_door(2.4)
 
-	# Anti-Stuck Watchdog (1.2s interval)
+	# Fast Anti-Stuck Watchdog (0.85s interval + Rust Corner-Escape)
 	_stuck_check_timer += delta
-	if _stuck_check_timer >= 1.20:
+	if _stuck_check_timer >= 0.85:
 		var moved_h: float = Vector2(global_position.x - _stuck_last_pos.x, global_position.z - _stuck_last_pos.z).length()
 		_stuck_last_pos = global_position
 		_stuck_check_timer = 0.0
 		if moved_h < 0.25:
 			_stuck_strike_count += 1
-			_open_nearby_door(2.4)
-			var fwd_guess := (target - global_position)
+			_open_nearby_door(2.8)
+			var fwd_guess := (nav_target - global_position)
 			fwd_guess.y = 0.0
 			_stuck_sidestep_dir = _pick_clear_whisker_side(fwd_guess.normalized() if fwd_guess.length() > 0.05 else -global_transform.basis.z)
-			_stuck_sidestep_timer = 0.50
+			_stuck_sidestep_timer = 0.65
 			if _stuck_strike_count >= 2:
 				_stuck_strike_count = 0
 				_last_nav_target = Vector3(1e6, 0.0, 1e6)
 				if state == AIState.PATROL:
 					if bot_tier == BotTier.PMC and _loot_waypoints.size() > 1:
 						_loot_wp_idx = (_loot_wp_idx + 1) % _loot_waypoints.size()
-						target = _loot_waypoints[_loot_wp_idx]
+						nav_target = _snap_to_navmesh(_loot_waypoints[_loot_wp_idx])
 					elif _patrol_points.size() > 1:
 						_patrol_idx = (_patrol_idx + 1) % _patrol_points.size()
-						target = _patrol_points[_patrol_idx]
+						nav_target = _snap_to_navmesh(_patrol_points[_patrol_idx])
 				elif state == AIState.INVESTIGATE:
-					_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
+					if _memory_timer > 0.0 and _search_sweeps_left > 0:
+						_search_sweeps_left -= 1
+						_search_sweep_idx = (_search_sweep_idx + 1) % 4
+						_investigate_pos = _pick_tactical_sweep_point()
+						nav_target = _investigate_pos
+						_state_timer = 0.0
+					else:
+						_enter_state(AIState.PATROL if (not _patrol_points.is_empty() or not _loot_waypoints.is_empty()) else AIState.IDLE)
 		else:
 			_stuck_strike_count = 0
 
-	if nav_agent and _last_nav_target.distance_squared_to(target) > 0.36:
-		_last_nav_target = target
-		nav_agent.target_position = target
-	var next_pt: Vector3 = target
+	if nav_agent and _last_nav_target.distance_squared_to(nav_target) > 0.36:
+		_last_nav_target = nav_target
+		nav_agent.target_position = nav_target
+	var next_pt: Vector3 = nav_target
 	if nav_agent and not nav_agent.is_navigation_finished():
 		next_pt = nav_agent.get_next_path_position()
 	var diff := next_pt - global_position
 	diff.y = 0.0
 	if diff.length() < 0.05:
-		diff = target - global_position
+		diff = nav_target - global_position
 		diff.y = 0.0
 	if diff.length() > 0.05:
 		var dir := diff.normalized()
 		if _stuck_sidestep_timer > 0.0:
 			_stuck_sidestep_timer -= delta
-			var side := dir.cross(Vector3.UP).normalized() * _stuck_sidestep_dir
-			dir = (dir * 0.30 + side * 0.95).normalized()
+			if _rust_hunt_steer.length_squared() > 0.1:
+				dir = _rust_hunt_steer.normalized()
+			else:
+				# Pure lateral + slight back-off escape (zero forward push into wall!)
+				var side := dir.cross(Vector3.UP).normalized() * _stuck_sidestep_dir
+				dir = (side * 0.92 - dir * 0.25).normalized()
 		else:
-			dir = _compute_whisker_steering(dir)
+			var now_w: float = float(Time.get_ticks_msec()) * 0.001
+			if now_w >= _whisker_cache_until or dir.dot(_whisker_cache_dir) < 0.85 or global_position.distance_squared_to(_whisker_cache_pos) > 0.16:
+				_whisker_cache_result = _compute_whisker_steering(dir)
+				_whisker_cache_dir = dir
+				_whisker_cache_pos = global_position
+				_whisker_cache_until = now_w + WHISKER_INTERVAL
+			dir = _whisker_cache_result
+			if _rust_hunt_steer.length_squared() > 0.1 and (_last_wall_normal.length_squared() > 0.01 or _stuck_strike_count > 0):
+				dir = (dir * 0.35 + _rust_hunt_steer * 0.65).normalized()
+		# Hard Real-Time Wall-Normal Projection: never push back into a touched wall
+		if _last_wall_normal.length_squared() > 0.01:
+			var into_w: float = dir.dot(_last_wall_normal)
+			if into_w < 0.12:
+				var slide: Vector3 = dir - _last_wall_normal * into_w
+				if slide.length_squared() < 0.04:
+					slide = _last_wall_normal.cross(Vector3.UP).normalized() * _stuck_sidestep_dir
+				dir = (slide.normalized() * 0.85 + _last_wall_normal * 0.42).normalized()
 		velocity.x = dir.x * speed
 		velocity.z = dir.z * speed
 		_face_point(global_position + dir, delta)
@@ -2480,7 +2712,10 @@ func _check_vision_los(target: Node3D) -> bool:
 	var target_eye := target.global_position + Vector3(0.0, 0.90 if target_crouch else 1.40, 0.0)
 	var to_target := target_eye - eye
 	var dist: float = to_target.length()
-	if dist > float(_config.get("sight_range", 24.0)):
+	var eff_sight: float = float(_config.get("sight_range", 24.0))
+	if _counter_snipe_timer > 0.0:
+		eff_sight = maxf(eff_sight, 115.0 if (bot_tier == BotTier.PMC or is_elite) else 90.0)
+	if dist > eff_sight:
 		return false
 
 	# Close Proximity Sixth-Sense (< 4.0m non-crouching enemy behind bot still triggers detection)
@@ -2492,10 +2727,11 @@ func _check_vision_los(target: Node3D) -> bool:
 			return false
 
 	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(eye, target_eye)
-	q.collision_mask = 1
-	q.exclude = [get_rid()]
-	var hit: Dictionary = space_state.intersect_ray(q)
+	_los_query.from = eye
+	_los_query.to = target_eye
+	_los_query.collision_mask = 1
+	_los_query.exclude = [get_rid()]
+	var hit: Dictionary = space_state.intersect_ray(_los_query)
 	if hit.is_empty():
 		return true
 	return hit["collider"] == target
@@ -2551,3 +2787,201 @@ func _find_skeleton(root: Node) -> Skeleton3D:
 		if res:
 			return res
 	return null
+
+
+var _rust_batch_target_idx: int = -1
+var _rust_batch_steer: Vector3 = Vector3.ZERO
+var _rust_batch_rec_state: int = 0
+var _rust_batch_lod_tier: int = 3
+var _rust_batch_hint_target: Node3D = null
+var _rust_batch_valid_until: float = 0.0
+var _last_whisker_dists: PackedFloat32Array = PackedFloat32Array([1.3, 1.3, 1.3, 1.3, 1.3])
+
+
+var _memory_timer: float = 0.0
+var _search_sweeps_left: int = 0
+var _search_sweep_idx: int = 0
+var _search_pause_timer: float = 0.0
+var _last_wall_normal: Vector3 = Vector3.ZERO
+var _current_move_target: Vector3 = Vector3.ZERO
+var _rust_hunt_steer: Vector3 = Vector3.ZERO
+var _rust_search_point: Vector3 = Vector3.ZERO
+var _rust_keep_hunting: bool = false
+
+
+func get_cached_whisker_dists() -> PackedFloat32Array:
+	return _last_whisker_dists
+
+
+func apply_rust_hunt_nav_hint(steer_dir: Vector3, search_pt: Vector3, keep_hunting: bool) -> void:
+	_rust_hunt_steer = steer_dir
+	_rust_search_point = search_pt
+	_rust_keep_hunting = keep_hunting
+
+
+func apply_rust_batch_hint(target_idx: int, steer_dir: Vector3, rec_state: int, lod_tier: int = 3, hinted_target: Node3D = null) -> void:
+	_rust_batch_target_idx = target_idx
+	_rust_batch_steer = steer_dir
+	_rust_batch_rec_state = rec_state
+	_rust_batch_lod_tier = lod_tier
+	_rust_batch_hint_target = hinted_target
+	_rust_batch_valid_until = float(Time.get_ticks_msec()) * 0.001 + 0.45
+
+
+# ==============================================================================
+# PHASE 16.5 — 42 SPATIAL BOT VOICE LINES + 2-WAY SCAV CHATTER + INSTANT INTERRUPT
+# ==============================================================================
+var _voice_player: AudioStreamPlayer3D = null
+var _voice_cat_last_ms: Dictionary = {}
+var _mag_shots_fired: int = 0
+var _had_engaged_contact: bool = false
+var _engaged_los_lost_time: float = 0.0
+var _chatter_active: bool = false
+var _chatter_reply_timer: float = 0.0
+var _chatter_pending_reply: Dictionary = {}
+var _chatter_partner: Node3D = null
+
+
+func _setup_voice_player() -> void:
+	if _voice_player != null:
+		return
+	_voice_player = AudioStreamPlayer3D.new()
+	_voice_player.name = "VoicePlayer3D"
+	_voice_player.position = Vector3(0.0, 1.55, 0.0)
+	_voice_player.max_distance = 42.0
+	_voice_player.unit_size = 7.5
+	_voice_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	add_child(_voice_player)
+
+
+func get_voice_faction_key() -> String:
+	return "pmc" if bot_tier == BotTier.PMC else "scav"
+
+
+func stop_voice_immediately() -> void:
+	cancel_chatter()
+	if is_instance_valid(_voice_player) and _voice_player.playing:
+		_voice_player.stop()
+
+
+func cancel_chatter() -> void:
+	var was_chat: bool = _chatter_active
+	_chatter_active = false
+	_chatter_reply_timer = 0.0
+	_chatter_pending_reply.clear()
+	var partner := _chatter_partner
+	_chatter_partner = null
+	if was_chat and is_instance_valid(_voice_player) and _voice_player.playing:
+		_voice_player.stop()
+	if is_instance_valid(partner) and partner != self and partner.has_method("cancel_chatter_from_partner"):
+		partner.call("cancel_chatter_from_partner")
+
+
+func cancel_chatter_from_partner() -> void:
+	_chatter_active = false
+	_chatter_reply_timer = 0.0
+	_chatter_pending_reply.clear()
+	_chatter_partner = null
+
+
+func speak_voice(category: String, preferred_id: String = "", bypass_limiter: bool = false) -> bool:
+	if state == AIState.DISABLED or hp <= 0.0:
+		return false
+	if not SabronisAudio or not SabronisAudio.has_method("pick_voice_clip"):
+		return false
+	if _voice_player == null:
+		_setup_voice_player()
+	var now_ms: int = Time.get_ticks_msec()
+	var cd_sec: float = float(SabronisAudio.voice_cooldowns_sec.get(category, 6.0))
+	var last_ms: int = int(_voice_cat_last_ms.get(category, -999999))
+	if not bypass_limiter and (now_ms - last_ms) < int(cd_sec * 1000.0):
+		return false
+	var is_shout: bool = category in ["spot", "combat", "flank", "taunt", "reload", "heal", "kill"]
+	if not bypass_limiter and not SabronisAudio.allow_bot_voice(category, is_shout):
+		return false
+	var fac: String = get_voice_faction_key()
+	var clip_meta: Dictionary = SabronisAudio.pick_voice_clip(fac, category, preferred_id)
+	if clip_meta.is_empty():
+		return false
+	var cid: String = str(clip_meta.get("id", ""))
+	var st: AudioStream = SabronisAudio.get_voice_stream(cid)
+	if st == null:
+		return false
+	_voice_cat_last_ms[category] = now_ms
+	_voice_player.max_distance = float(clip_meta.get("audible_range_m", 42.0 if is_shout else 22.0))
+	_voice_player.stream = st
+	_voice_player.pitch_scale = randf_range(0.97, 1.03)
+	_voice_player.volume_db = 1.0 if is_shout else -2.0
+	_voice_player.play()
+	SabronisAudio.notify_bot_voice_played(fac, category, clip_meta, global_position)
+	return true
+
+
+func start_chatter_pair(pair_data: Dictionary, partner: Node3D) -> bool:
+	if state not in [AIState.IDLE, AIState.PATROL] or hp <= 0.0:
+		return false
+	if not is_instance_valid(partner) or partner == self:
+		return false
+	if partner is SabronisNPCAgent and ((partner as SabronisNPCAgent).state not in [AIState.IDLE, AIState.PATROL] or (partner as SabronisNPCAgent).hp <= 0.0):
+		return false
+	var opener: Dictionary = pair_data.get("opener", {}) as Dictionary
+	var reply: Dictionary = pair_data.get("reply", {}) as Dictionary
+	if opener.is_empty() or reply.is_empty():
+		return false
+	var op_id: String = str(opener.get("id", ""))
+	var st: AudioStream = SabronisAudio.get_voice_stream(op_id) if SabronisAudio else null
+	if st == null:
+		return false
+	if _voice_player == null:
+		_setup_voice_player()
+	_face_point(partner.global_position, 0.35)
+	_chatter_active = true
+	_chatter_partner = partner
+	_chatter_pending_reply = reply.duplicate()
+	_chatter_reply_timer = float(opener.get("duration_sec", 3.5)) + float(pair_data.get("reply_delay_sec", 0.45))
+	_voice_player.max_distance = float(opener.get("audible_range_m", 22.0))
+	_voice_player.stream = st
+	_voice_player.pitch_scale = randf_range(0.97, 1.03)
+	_voice_player.volume_db = -2.5
+	_voice_player.play()
+	SabronisAudio.notify_bot_voice_played("scav", "chat_pairs", opener, global_position)
+	return true
+
+
+func _tick_chatter_reply(delta: float) -> void:
+	if state not in [AIState.IDLE, AIState.PATROL] or hp <= 0.0:
+		cancel_chatter()
+		return
+	_chatter_reply_timer -= delta
+	if _chatter_reply_timer > 0.0:
+		return
+	var partner := _chatter_partner
+	var rep: Dictionary = _chatter_pending_reply.duplicate()
+	_chatter_pending_reply.clear()
+	_chatter_active = false
+	_chatter_partner = null
+	if is_instance_valid(partner) and partner is SabronisNPCAgent:
+		var p_npc := partner as SabronisNPCAgent
+		if p_npc.state in [AIState.IDLE, AIState.PATROL] and p_npc.hp > 0.0:
+			p_npc.play_chatter_reply(rep, self)
+
+
+func play_chatter_reply(reply_meta: Dictionary, opener_node: Node3D) -> bool:
+	if state not in [AIState.IDLE, AIState.PATROL] or hp <= 0.0:
+		return false
+	var rep_id: String = str(reply_meta.get("id", ""))
+	var st: AudioStream = SabronisAudio.get_voice_stream(rep_id) if SabronisAudio else null
+	if st == null:
+		return false
+	if _voice_player == null:
+		_setup_voice_player()
+	if is_instance_valid(opener_node):
+		_face_point(opener_node.global_position, 0.35)
+	_chatter_active = true
+	_voice_player.max_distance = float(reply_meta.get("audible_range_m", 22.0))
+	_voice_player.stream = st
+	_voice_player.pitch_scale = randf_range(0.97, 1.03)
+	_voice_player.volume_db = -2.5
+	_voice_player.play()
+	SabronisAudio.notify_bot_voice_played("scav", "chat_pairs", reply_meta, global_position)
+	return true

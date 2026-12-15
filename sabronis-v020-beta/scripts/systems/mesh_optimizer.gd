@@ -397,12 +397,21 @@ static func optimize_static_prop(root: Node3D, cache_key: String, vis_end: float
 	set_render_limits_recursive(root, vis_end, not cast_shadow)
 
 
-static func build_static_weapon_proxy_data(weapon_id: String) -> Dictionary:
-	if _npc_weapon_cache.has(weapon_id):
-		return _npc_weapon_cache[weapon_id] as Dictionary
+static func build_static_weapon_proxy_data(weapon_id: String, custom_attachments: Dictionary = {}) -> Dictionary:
+	var w_data: WeaponBaseData = WeaponCatalog.get_weapon(weapon_id)
+	var att_map: Dictionary = custom_attachments if not custom_attachments.is_empty() else (w_data.default_attachments if w_data else {})
+	var cache_key: String = weapon_id
+	if not att_map.is_empty():
+		var skeys: Array = att_map.keys()
+		skeys.sort()
+		var parts: PackedStringArray = PackedStringArray()
+		for sk in skeys:
+			parts.append("%s=%s" % [str(sk), str(att_map[sk])])
+		cache_key = weapon_id + "|" + ",".join(parts)
+	if _npc_weapon_cache.has(cache_key):
+		return _npc_weapon_cache[cache_key] as Dictionary
 
 	var out := {"mesh": null, "underbarrel_local": Vector3(0.0, 0.02, -0.28), "muzzle_local": Vector3(0.0, 0.04, -0.45)}
-	var w_data: WeaponBaseData = WeaponCatalog.get_weapon(weapon_id)
 	if not w_data or w_data.scene_path.is_empty():
 		return out
 	var w_packed: PackedScene = load(w_data.scene_path)
@@ -413,7 +422,7 @@ static func build_static_weapon_proxy_data(weapon_id: String) -> Dictionary:
 	if not inst:
 		return out
 
-	# Attach default attachments into temp tree before flattening
+	# Attach bot/default attachments into temp tree before flattening
 	var slot_to_sock := {
 		"optic": "Socket_Optic",
 		"muzzle": "Socket_Muzzle",
@@ -422,8 +431,8 @@ static func build_static_weapon_proxy_data(weapon_id: String) -> Dictionary:
 		"underbarrel": "Socket_Underbarrel",
 		"tactical": "Socket_Tactical"
 	}
-	for slot in w_data.default_attachments.keys():
-		var att_id: String = str(w_data.default_attachments[slot])
+	for slot in att_map.keys():
+		var att_id: String = str(att_map[slot])
 		var att_data: WeaponAttachmentData = WeaponCatalog.get_attachment(att_id)
 		if not att_data or att_data.scene_path.is_empty():
 			continue
@@ -456,10 +465,10 @@ static func build_static_weapon_proxy_data(weapon_id: String) -> Dictionary:
 		for ch in cur.get_children():
 			stack.append([ch, cur_xf])
 
-	var merged: ArrayMesh = merge_mesh_entries(entries, "npc_wpn:" + weapon_id, true)
+	var merged: ArrayMesh = merge_mesh_entries(entries, "npc_wpn:" + cache_key, true)
 	inst.free()
 	out["mesh"] = merged
-	_npc_weapon_cache[weapon_id] = out
+	_npc_weapon_cache[cache_key] = out
 	return out
 
 
